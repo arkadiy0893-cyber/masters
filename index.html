@@ -1,0 +1,2089 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мастера рядом</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Playfair+Display:wght@700&family=Lora:wght@700&family=Comfortaa:wght@700&family=Caveat:wght@700&family=Oswald:wght@600&family=Philosopher:wght@700&family=Marck+Script&family=Rubik:wght@700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+[hidden]{display:none!important}
+.oauth{display:grid;gap:8px}
+.oauth .ob{display:block;width:100%;padding:14px;border-radius:14px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;border:1px solid transparent}
+.oauth .vk{background:#0077ff;color:#fff}
+.oauth .ya{background:#fc3f1d;color:#fff}
+.oauth .gg{background:#fff;color:#1f1f1f;border-color:#dadce0}
+.or{display:flex;align-items:center;gap:10px;margin:16px 0 4px;color:var(--muted);font-size:13px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--glass-border)}
+/* Лента в духе Инстаграма: большие фото, матовое стекло поверх. Страница мастера — в его собственной теме. */
+:root{
+  --bg:#ece8e4; --mesh1:#f3d9cb; --mesh2:#d6e3ee; --mesh3:#e6dcef;
+  --text:#1d1a18; --muted:#6e6660; --line:rgba(30,25,20,.08);
+  --glass:rgba(255,255,255,.46); --glass-strong:rgba(255,255,255,.66); --glass-border:rgba(255,255,255,.7);
+  --accent:#1f4e5a; --on-accent:#fff; --danger:#b3412e; --warn:#a97b12; --ok:#2c7f66;
+  --radius:22px; color-scheme:light;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111214; --mesh1:#2a1f1c; --mesh2:#16232c; --mesh3:#211b2a;
+  --text:#f2efea; --muted:#a29b93; --line:rgba(255,255,255,.08);
+  --glass:rgba(255,255,255,.07); --glass-strong:rgba(30,30,34,.72); --glass-border:rgba(255,255,255,.14);
+  --accent:#7fc3c9; --on-accent:#0b1a1c; --danger:#e0705d; --warn:#d9a73a; --ok:#5fc39f; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{color:var(--text);font-size:16px;line-height:1.45;min-height:100vh;
+  background:radial-gradient(60% 40% at 0% 0%,var(--mesh1),transparent 70%),
+             radial-gradient(50% 40% at 100% 15%,var(--mesh2),transparent 70%),
+             radial-gradient(70% 50% at 50% 100%,var(--mesh3),transparent 70%),var(--bg);
+  background-attachment:fixed}
+main{max-width:620px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 120px max(16px,env(safe-area-inset-left))}
+main.bleed{padding:0 0 120px;max-width:none}
+button,input,textarea,select{font:inherit;color:inherit}
+.glass{background:var(--glass);border:1px solid var(--glass-border);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%)}
+.on-img{background:rgba(28,24,22,.26);border:1px solid rgba(255,255,255,.3);color:#fff;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
+h1{font-size:30px;line-height:1.1;margin:6px 0 4px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0}
+.muted{color:var(--muted);font-size:14px}
+.card{border-radius:var(--radius);padding:16px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;letter-spacing:.02em}
+input,textarea,select{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--glass-border);background:var(--glass-strong);outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:80px;resize:vertical}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:999px;border:1px solid transparent;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
+.btn.glassy{background:var(--glass);border-color:var(--glass-border);color:var(--text);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.btn.danger{background:transparent;border-color:var(--danger);color:var(--danger)}
+.btn.sm{padding:8px 14px;font-size:14px}
+.btn:focus-visible,.chip:focus-visible,.tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.err{color:var(--danger);font-size:14px;margin-top:8px}
+
+/* нижнее меню — плавающее стекло */
+nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:20;display:flex;gap:4px;padding:6px;border-radius:999px;width:min(92vw,380px)}
+nav.tabs button{flex:1;border:0;background:none;padding:11px 6px;border-radius:999px;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer}
+nav.tabs button.on{background:var(--text);color:var(--bg)}
+
+/* лента */
+.search{display:flex;align-items:center;gap:10px;border-radius:999px;padding:4px 6px 4px 16px;margin:14px 0 16px}
+.search input{border:0;background:none;padding:10px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}
+.chip{flex:none;border-radius:999px;padding:8px 15px;font-size:14px;cursor:pointer;border:1px solid var(--glass-border);background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+/* лента: два столбца (слева реклама, справа лучшие по рейтингу); --cols можно поменять на 3 */
+.cols{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:2px;align-items:start;margin-left:calc(-1 * max(16px,env(safe-area-inset-left)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right)))}
+.col{display:grid;gap:2px;min-width:0}
+.colhead{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 12px 5px;font-weight:600}
+.tile{position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;overflow:hidden;aspect-ratio:3/4;cursor:pointer;background:#bbb;text-align:left;color:#fff}
+.tile img.cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .badge{position:absolute;z-index:2;top:8px;left:8px}
+.tile .info{position:absolute;z-index:2;left:6px;right:6px;bottom:6px;border-radius:2px;padding:8px 10px}
+.info .name{font-weight:650;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info .sub{font-size:12px;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info .r2{display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:13px;font-weight:650}
+.ad-empty{aspect-ratio:3/4;border-radius:20px;display:grid;place-items:center;text-align:center;padding:14px;font-size:13px;color:var(--muted);border:1.5px dashed var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px 4px 5px;font-size:12px;font-weight:600}
+.pill.txt{padding:4px 10px}
+
+/* страница мастера: фото кабинета на весь экран, поверх — матовое меню. Цвета из темы мастера (--t-*) */
+.mp{position:relative;min-height:100vh;color:#fff}
+.mp .bgimg{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center}
+.mp .bgimg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0,rgba(0,0,0,0) 30%,rgba(0,0,0,.15) 55%,rgba(0,0,0,.55))}
+.mp .topbar{pointer-events:none;position:fixed;z-index:3;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between}
+.mp .round{pointer-events:auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-size:19px}
+.mp .menu{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;padding:90px 14px calc(max(14px,env(safe-area-inset-bottom)) + 84px);max-width:560px;margin:0 auto}
+.mp .panel{border-radius:28px;padding:18px}
+.mp .who{display:flex;gap:14px;align-items:center}
+.mp .ava{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:21px;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.7);overflow:hidden}
+.mp .ava img{width:100%;height:100%;object-fit:cover}
+.mp h1{font-size:25px;margin:0;color:#fff}
+.mp .sub{opacity:.85;font-size:14px}
+.mp .score{display:flex;align-items:center;gap:7px;font-size:13px;margin:12px 0 0;opacity:.95}
+.mp .main{display:block;width:100%;margin-top:16px;padding:15px;border-radius:18px;font-size:17px;background:var(--t-accent);color:var(--t-on);border:0;font-weight:650;cursor:pointer}
+.mp .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mp .mb{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:16px;cursor:pointer;font-size:15px;font-weight:550;text-align:left;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff}
+.mp .mb svg{flex:none;opacity:.9}
+.mp .main:focus-visible,.mp .mb:focus-visible,.mp .round:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sheet-bg{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.3)}
+.sheet{position:fixed;z-index:31;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:10px 16px calc(24px + env(safe-area-inset-bottom));background:rgba(24,22,21,.6);color:#fff;border-top:1px solid rgba(255,255,255,.25);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.4);margin:0 auto 12px}
+.sheet .sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sheet h2{margin:0;color:#fff}
+.sheet .x{background:rgba(255,255,255,.15);border:0;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:18px}
+.sheet .inner{max-width:560px;margin:0 auto}
+.sheet p{line-height:1.55}
+.svc{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:14px 16px;margin-top:10px;display:flex;gap:12px;align-items:center}
+.svc .t{font-weight:600}
+.svc .m{font-size:14px;opacity:.75}
+.svc .btn{background:var(--t-accent);color:var(--t-on)}
+.gal{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.gal img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:14px;display:block;cursor:zoom-in;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .2s ease}
+.gal img.lp,.pwgal img.lp{transform:scale(.95);transition:transform .45s ease}
+.gal .wadd{aspect-ratio:4/5;border-radius:var(--r-btn,14px);border:1.5px dashed rgba(255,255,255,.65);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;font-size:14px;cursor:pointer;background:rgba(255,255,255,.06)}
+.gal .wadd b{font-size:34px;font-weight:300;line-height:1}
+.gal .wadd.busy{opacity:.5;pointer-events:none}
+.whint{font-size:12px;opacity:.75;margin-top:10px;text-align:center}
+.pwgal{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:4px 0}
+.pwgal img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:0;display:block;cursor:zoom-in;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .2s ease}
+.wview{position:fixed;inset:0;z-index:70;background:#000;animation:wvin .18s ease}
+.wview.out{opacity:0;transition:opacity .15s}
+@keyframes wvin{from{opacity:0}}
+.wv-track{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x}
+.wv-track::-webkit-scrollbar{display:none}
+.wv-track figure{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;margin:0;display:flex;align-items:center;justify-content:center;position:relative}
+.wv-track img{max-width:100%;max-height:100%;object-fit:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.wv-track figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px max(20px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));color:#fff;font-size:15px;line-height:1.45;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.wv-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 14px max(18px,env(safe-area-inset-left));color:#fff;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none}
+.wv-n{flex:1;font-size:15px;opacity:.85}
+.wv-top button{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px;line-height:1;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.wmenu-bg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.4)}
+.wmenu{position:fixed;z-index:81;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;border-radius:24px;padding:8px;background:rgba(28,26,25,.86);color:#fff;border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);animation:wmup .22s cubic-bezier(.22,.8,.24,1)}
+@keyframes wmup{from{transform:translateY(40px);opacity:0}}
+.wmenu .wm-head{display:flex;gap:12px;align-items:center;padding:6px 8px 8px}
+.wmenu .wm-head img{width:48px;height:60px;object-fit:cover;border-radius:10px;flex:none}
+.wmenu .wm-head span{font-size:14px;opacity:.75;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wmenu .wm-err{font-size:13px;color:#ffb4a8;padding:0 10px}
+.wmenu .wm-err:empty{display:none}
+.wmenu .wi{display:flex;align-items:center;gap:14px;width:100%;padding:14px 12px;border:0;background:none;color:inherit;font:inherit;font-size:16px;text-align:left;border-radius:14px;cursor:pointer;box-sizing:border-box}
+.wmenu .wi i{font-style:normal;width:22px;text-align:center;font-size:18px;opacity:.85}
+.wmenu .wi:hover,.wmenu .wi:active{background:rgba(255,255,255,.1)}
+.wmenu .wi.red{color:#ff7b6e}
+.wmenu .wi.cancel{justify-content:center;margin-top:4px;background:rgba(255,255,255,.08);font-weight:600}
+.wmenu textarea{display:block;width:100%;min-height:96px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;padding:12px;font:inherit;font-size:16px;box-sizing:border-box;resize:vertical}
+.wmenu .wm-q{margin:4px 10px 12px;font-size:15px;line-height:1.45}
+.wmenu .wm-row{display:flex;gap:8px;margin-top:8px}
+.wmenu .wm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-height:50vh;overflow-y:auto;margin-bottom:6px}
+.wmenu .wm-grid button{padding:0;border:0;background:none;cursor:pointer}
+.wmenu .wm-grid img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.wmenu .wm-row button{flex:1;padding:14px;border-radius:14px;border:0;font:inherit;font-size:16px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+.wmenu .wm-row button.ok{background:#fff;color:#1d1a18}
+.wmenu .wm-row button.del{background:#e5483b;color:#fff}
+.sheet textarea,.sheet input{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.sheet .note{font-size:13px;opacity:.8;margin-top:8px;min-height:1em}
+.mp .empty,.sheet .empty{opacity:.75;padding:12px 0}
+.mp .note{font-size:13px;margin-top:8px;min-height:1em}
+
+/* заказы и чат */
+.status{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;border:1px solid currentColor;white-space:nowrap}
+.s-new{color:var(--warn)}.s-confirmed{color:var(--ok)}.s-done{color:var(--muted)}.s-cancelled{color:var(--danger)}
+.olist .card{cursor:pointer;display:flex;gap:14px;align-items:center}
+.thumb{flex:none;width:56px;height:56px;border-radius:16px;object-fit:cover}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;padding:4px 0}
+.msg{max-width:80%;padding:9px 13px;border-radius:18px;background:var(--glass-strong);border:1px solid var(--glass-border)}
+.msg.mine{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-color:transparent}
+.msg small{display:block;opacity:.7;font-size:12px}
+.linkback{background:none;border:0;color:var(--accent);padding:0;margin:4px 0 12px;cursor:pointer;font-weight:500}
+
+/* профиль */
+.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.th{border:2px solid transparent;border-radius:16px;padding:0;overflow:hidden;cursor:pointer;background:none;text-align:center}
+.th img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+.th span{display:block;font-size:11px;padding:4px 0}
+.th.on{border-color:var(--accent)}
+.upl{display:flex;gap:12px;align-items:center;margin-top:8px}
+.upl img{width:64px;height:64px;border-radius:14px;object-fit:cover}
+.check{display:flex;gap:10px;align-items:center;margin:14px 0 4px}.check input{width:auto}
+@media (prefers-reduced-motion:no-preference){.tile img{transition:transform .5s}.tile:hover img{transform:scale(1.03)}}
+
+/* дизайн кабинета: форма окон, стекло, место меню */
+.mp{--r-panel:28px;--r-btn:16px;--r-main:18px;--r-round:50%}
+.mp[data-shape="sharp"]{--r-panel:0;--r-btn:0;--r-main:0;--r-round:0}
+.mp[data-shape="soft"]{--r-panel:12px;--r-btn:8px;--r-main:10px;--r-round:12px}
+.mp[data-shape="round"]{--r-panel:44px;--r-btn:999px;--r-main:999px;--r-round:50%}
+.mp .panel{border-radius:var(--r-panel)}
+.mp .mb{border-radius:var(--r-btn)}
+.mp .main{border-radius:var(--r-main)}
+.mp .round{border-radius:var(--r-round)}
+.mp[data-shape="round"] .mb{justify-content:center}
+.mp[data-glass="light"] .on-img{background:rgba(255,255,255,.55);color:#1d1a18;border-color:rgba(255,255,255,.8)}
+.mp[data-glass="light"] .panel h1{color:#1d1a18}
+.mp[data-glass="light"] .mb{background:rgba(255,255,255,.5);color:#1d1a18;border-color:rgba(255,255,255,.8)}
+.mp[data-glass="light"] .ava{color:#1d1a18;border-color:rgba(0,0,0,.15)}
+.mp[data-glass="tint"] .on-img{background:color-mix(in srgb,var(--t-accent) 38%,rgba(0,0,0,.15))}
+.mp[data-glass="tint"] .mb{background:rgba(255,255,255,.12)}
+.mp[data-pos="center"] .menu{justify-content:center}
+.mp[data-pos="top"] .menu{justify-content:flex-start}
+.sheet.top{top:0;bottom:auto;border-radius:0 0 28px 28px;padding:max(14px,env(safe-area-inset-top)) 16px 14px;max-height:62vh}
+.opt{margin-top:12px}
+.opt .l{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:6px}
+.opt .ch{display:flex;flex-wrap:wrap;gap:6px}
+.opt button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;padding:8px 12px;border-radius:999px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.opt button.on{background:#fff;color:#1d1a18}
+.opt .sw{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.6)}
+.shp{width:16px;height:12px;border:2px solid currentColor}
+
+/* слайды кабинета: листаются вбок, у каждого свой фон */
+.mp .slides{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;height:100vh;height:100dvh;outline:none}
+.mp .slides::-webkit-scrollbar{display:none}
+.mp .slide{position:relative;flex:none;width:100%;height:100%;scroll-snap-align:start;overflow:hidden}
+.mp .slide .bg{position:absolute;inset:0;background-size:cover;background-position:center}
+.mp .slide .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0,rgba(0,0,0,0) 30%,rgba(0,0,0,.15) 55%,rgba(0,0,0,.55))}
+.mp .slide .menu{min-height:0;height:100%;padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + 108px)}
+.mp .panel.scroll{max-height:calc(100dvh - 230px);overflow-y:auto}
+.mp .dots{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);display:flex;gap:6px;padding:7px 10px;border-radius:999px;pointer-events:none}
+.mp .dots i{width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.5);transition:width .2s}
+.mp .dots i.on{background:#fff;width:18px}
+.mp[data-glass="light"] .dots i{background:rgba(0,0,0,.25)}.mp[data-glass="light"] .dots i.on{background:#1d1a18}
+.mp h2.st{font-size:24px;margin:0 0 10px;color:inherit;text-wrap:balance}
+.mp .txt{line-height:1.55;white-space:pre-line}
+.mp .hint{font-size:12px;opacity:.7;text-align:center;margin-top:12px}
+.mp .board{margin-top:8px;border-radius:var(--r-btn);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);overflow:hidden}
+.mp[data-shape="round"] .board{border-radius:24px}
+.mp[data-glass="light"] .board{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.8)}
+.mp .board .bt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.7;padding:10px 14px 2px}
+.mp .board button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.14);color:inherit;padding:11px 14px;font-size:15px;cursor:pointer;text-align:left}
+.mp .board .bt + button{border-top:0}
+.mp .board .bm{opacity:.75;font-size:13px;white-space:nowrap}
+.mp .main + .grid{margin-top:8px}
+.mp .slide .main[data-sheet]{margin-top:16px}
+.mp .gal img,.mp .gal .wadd{border-radius:var(--r-w,0)}
+.mp .svc{border-radius:var(--r-box,18px)}
+.mp:not([data-shape="round"]) .board,.mp:not([data-shape="round"]) .bwrap{border-radius:var(--r-box,var(--r-btn))}
+.mp:not([data-shape="round"])[data-tbg="glass"] .hname,.mp:not([data-shape="round"])[data-ibg="glass"] .hinfo{border-radius:var(--r-box,var(--r-btn))}
+
+.sl-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sl-row b{flex:1;font-weight:600}
+.sl-row button{border:1px solid var(--glass-border);background:var(--glass-strong);border-radius:10px;width:34px;height:34px;cursor:pointer;color:var(--text)}
+.sl-row button:disabled{opacity:.3}
+.sl-text{padding:4px 0 8px 0;display:grid;gap:6px}
+
+.mp{--ga:.26}
+.mp .on-img{background:rgba(28,24,22,var(--ga))}
+.mp[data-glass="light"] .on-img{background:rgba(255,255,255,calc(var(--ga) + .29))}
+.mp[data-glass="tint"] .on-img{background:color-mix(in srgb,var(--t-accent) calc(var(--ga) * 140%),rgba(0,0,0,.1))}
+.mp[data-shape="cut"]{--r-panel:0;--r-btn:0;--r-main:0;--r-round:0}
+.mp[data-shape="cut"] .panel{clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 20px,100% calc(100% - 20px),calc(100% - 20px) 100%,20px 100%,0 calc(100% - 20px),0 20px)}
+.mp[data-shape="cut"] :is(.mb,.main,.round,.board,.gal img){clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px)}
+.opt input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:#fff}
+
+/* листать вниз вместо вбок */
+.mp[data-dir="v"] .slides{flex-direction:column;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory}
+.mp[data-dir="v"] .slide{width:100%;height:100%;flex:none}
+.mp[data-dir="v"] .menu{padding-right:26px}
+.mp[data-dir="v"] .dots{flex-direction:column;left:auto;right:3px;transform:translateY(-50%);top:50%;bottom:auto;padding:10px 7px}
+.mp[data-dir="v"] .dots i.on{width:7px;height:18px}
+.mp .topbar .rgt{display:flex;gap:8px}
+
+/* выдвижное меню категорий: тянуть от левого края или нажать на язычок */
+.pull{position:fixed;z-index:18;left:0;top:42%;width:30px;height:96px;touch-action:none;border-radius:0 16px 16px 0;border-left:0;display:grid;place-items:center;cursor:pointer;color:var(--text);padding:0}
+.drawer-bg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .25s}
+.drawer{position:fixed;z-index:41;left:0;top:0;bottom:0;width:min(80vw,330px);padding:max(18px,env(safe-area-inset-top)) 16px 24px max(16px,env(safe-area-inset-left));border-radius:0 28px 28px 0;border-left:0;transform:translateX(-105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overflow-y:auto;background:var(--glass)}
+.drawer.open{transform:none}.drawer-bg.open{opacity:1;pointer-events:auto}
+.drawer h2{margin:6px 0 14px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cat{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border-radius:20px;border:1px solid var(--glass-border);background:var(--glass-strong);cursor:pointer;color:var(--text);font-size:14px;font-weight:550;text-align:center}
+.cat .ic{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--glass-border);color:var(--accent)}
+.cat.on{outline:2px solid var(--accent)}
+.filter{display:inline-flex;align-items:center;gap:8px;margin:-6px 0 14px;padding:7px 8px 7px 14px;border-radius:999px;font-size:14px;cursor:pointer;border:1px solid var(--glass-border)}
+.filter span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--text);color:var(--bg);font-size:12px}
+@media (prefers-reduced-motion:reduce){.drawer,.drawer-bg{transition:none}}
+
+/* сторис: круглая аватарка под стрелкой «назад» и просмотр как в Инстаграме */
+.mp .topbar .lft{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.mp .storyava{pointer-events:auto;flex:none;width:140px;height:140px;border-radius:50%;padding:4px;border:0;cursor:pointer;background:rgba(255,255,255,.35)}
+.mp .storyava.has{background:conic-gradient(from 210deg,#f9ce34,#ee2a7b,#6228d7,#f9ce34)}
+.mp .storyava.seen{background:rgba(255,255,255,.45)}
+.mp .storyava .in{width:100%;height:100%;border-radius:50%;border:4px solid rgba(20,18,17,.85);overflow:hidden;display:grid;place-items:center;background:#2a2624;color:#fff;font-weight:700;font-size:40px}
+.mp .storyava img{width:100%;height:100%;object-fit:cover}
+.sv{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column}
+.sv img.st-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sv .bars{position:relative;z-index:2;display:flex;gap:4px;padding:max(10px,env(safe-area-inset-top)) 10px 0}
+.sv .bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
+.sv .bars i b{display:block;height:100%;width:0;background:#fff}
+.sv .hd{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.sv .hd .a{width:36px;height:36px;border-radius:50%;overflow:hidden;background:#333;display:grid;place-items:center;font-weight:700;font-size:13px}
+.sv .hd .a img{width:100%;height:100%;object-fit:cover}
+.sv .hd .t{flex:1;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.sv .hd .t small{font-weight:400;opacity:.8;margin-left:6px}
+.sv .hd button{background:none;border:0;color:#fff;font-size:24px;cursor:pointer;width:40px;height:40px}
+.sv .zones{position:absolute;inset:0;z-index:1;display:flex}.sv .zones div{flex:1}
+.sv .cap{position:absolute;z-index:2;left:12px;right:12px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 10px);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.sv .cap .btn{background:#fff;color:#1d1a18}
+.st-list{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.st-list button{border:0;padding:0;border-radius:12px;overflow:hidden;position:relative;cursor:pointer;background:none}
+.st-list img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block}
+.st-list span{position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:12px;display:grid;place-items:center}
+
+/* главный слайд без рамки: аватар со сторис и имя сверху, под ними кнопки */
+.mp .menu.first{justify-content:flex-start;padding-top:calc(max(12px,env(safe-area-inset-top)) + 66px)}
+.mp .hhead{display:flex;align-items:center;gap:14px}
+.mp .hname{min-width:0;text-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.5)}
+.mp .hname h1{font-size:28px;line-height:1.15;color:#fff}
+.mp .hname .sub{opacity:.92;font-size:15px;margin-top:2px}
+.mp .hname .score{margin-top:8px}
+.mp .acts{display:grid;gap:8px;margin-top:18px}
+.mp .acts .main{margin-top:0}
+.mp .acts .mb{justify-content:center}
+.mp .bwrap{border-radius:var(--r-btn);padding:0}
+.mp .bwrap .board{margin-top:0;background:transparent;border:0}
+.mp[data-shape="round"] .bwrap{border-radius:24px}
+.mp .first .hint{text-shadow:0 1px 6px rgba(0,0,0,.5)}
+@media (max-width:360px){.mp .storyava{width:112px;height:112px}}
+.mp .share-btn{width:100%;justify-content:center;margin-top:14px}
+
+/* цвет имени и подписи на главном слайде — выбирает мастер */
+.mp[data-tcolor="dark"] .hname{color:#1d1a18;text-shadow:0 1px 8px rgba(255,255,255,.6)}
+.mp[data-tcolor="dark"] .hname h1{color:#1d1a18}
+.mp[data-tcolor="cream"] .hname,.mp[data-tcolor="cream"] .hname h1{color:#f3e2c7}
+.mp[data-tcolor="accent"] .hname,.mp[data-tcolor="accent"] .hname h1{color:var(--t-accent)}
+.mp[data-tbg="glass"] .hname{padding:10px 14px;border-radius:var(--r-btn);background:rgba(28,24,22,calc(var(--ga) + .15));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);text-shadow:none}
+.mp[data-tbg="glass"][data-tcolor="dark"] .hname{background:rgba(255,255,255,.6)}
+.mp[data-shape="round"][data-tbg="glass"] .hname{border-radius:22px}
+
+/* кнопки главного слайда: компактная колонка под аватаркой, не шире половины экрана, полупрозрачные */
+.mp .acts{width:50%;min-width:170px;max-width:260px;gap:7px;margin-top:14px}
+.mp .acts .main{padding:11px 12px;font-size:15px;background:color-mix(in srgb,var(--t-accent) 72%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.3)}
+.mp .acts .mb{padding:10px 12px;font-size:14px;gap:8px}
+.mp .acts .mb svg{width:17px;height:17px}
+.mp .acts .bwrap .board .bt{padding:8px 12px 0;font-size:10px}
+.mp .acts .bwrap .board button{flex-direction:column;align-items:flex-start;gap:1px;padding:8px 12px;font-size:14px}
+.mp .acts .bwrap .board .bm{font-size:12px}
+.mp .acts .bwrap{max-height:30vh;overflow-y:auto}
+.mp .first .hint{text-align:left;padding-left:4px}
+
+/* кнопки главного слайда почти прозрачные: фон (рамку окна) видно сквозь них */
+.mp .acts .main,.mp .acts .mb,.mp .acts .bwrap{-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.mp .acts .main{background:color-mix(in srgb,var(--t-accent) 22%,transparent);border:1.5px solid rgba(255,255,255,.9);color:#fff}
+.mp .acts .mb,.mp .acts .bwrap{background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.9);color:#fff}
+.mp[data-glass="light"] .acts .mb,.mp[data-glass="light"] .acts .bwrap{background:rgba(255,255,255,.18)}
+.mp .acts .bwrap .board button{border-top-color:rgba(255,255,255,.3)}
+.mp[data-pos="top"] .slide .menu:not(.first){padding-top:calc(max(12px,env(safe-area-inset-top)) + 66px)}
+
+/* цвет окантовки кнопок — выбирает мастер */
+.mp{--oc:rgba(255,255,255,.9)}
+.mp[data-oc="dark"]{--oc:rgba(29,26,24,.85)}
+.mp[data-oc="cream"]{--oc:#f3e2c7}
+.mp[data-oc="accent"]{--oc:var(--t-accent)}
+.mp[data-oc="none"]{--oc:transparent}
+.mp .acts .main,.mp .acts .mb,.mp .acts .bwrap{border-color:var(--oc)}
+.mp .editpill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;font-weight:650;font-size:15px;cursor:pointer;background:#fff!important;color:#1d1a18!important;border:0;box-shadow:0 4px 16px rgba(0,0,0,.25);-webkit-backdrop-filter:none;backdrop-filter:none}
+.mp[data-shape="sharp"] .editpill,.mp[data-shape="cut"] .editpill{border-radius:0}
+
+.mp[data-tcolor="custom"] .hname,.mp[data-tcolor="custom"] .hname h1{color:var(--tc)}
+.palette{position:fixed;z-index:45;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:rgba(24,22,21,.72);color:#fff;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-top:1px solid rgba(255,255,255,.25);display:grid;gap:12px}
+.palette .ph{display:flex;align-items:center;gap:10px}
+.palette .ph b{flex:1;font-size:15px}
+.palette .cur{width:26px;height:26px;border-radius:50%;border:2px solid #fff}
+.palette .hex{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.palette .btn{background:#fff;color:#1d1a18;padding:9px 16px}
+.palette .sws{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.palette .sws button{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.6);cursor:pointer}
+.palette input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;border-radius:7px;padding:0;border:0}
+.palette #phue{background:linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta,red)}
+.palette input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.3);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.palette input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.3)}
+
+.dpanel{position:fixed;z-index:45;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:rgba(24,22,21,.74);color:#fff;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-top:1px solid rgba(255,255,255,.25);display:grid;gap:10px}
+.dpanel .tabs2{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.dpanel .tabs2 button{flex:none;background:none;border:0;color:rgba(255,255,255,.65);padding:8px 10px;font-size:14px;font-weight:600;border-bottom:2px solid transparent;cursor:pointer}
+.dpanel .tabs2 button.on{color:#fff;border-bottom-color:#fff}
+.dpanel .dbody{display:grid;gap:10px;min-height:60px;align-content:start}
+.dpanel .sws{display:flex;gap:8px;overflow-x:auto;padding:3px 2px;scrollbar-width:none}
+.dpanel .sws button{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5);cursor:pointer}
+.dpanel .sws button.on{outline:3px solid #fff;outline-offset:2px}
+.dpanel input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;border-radius:7px;padding:0;border:0;background:rgba(255,255,255,.25)}
+.dpanel .hue{background:linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta,red)!important}
+.dpanel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.3);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.dpanel input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.3)}
+.dpanel .ch{display:flex;flex-wrap:wrap;gap:6px}
+.dpanel .ch button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;padding:7px 12px;border-radius:999px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.dpanel .ch button.on{background:#fff;color:#1d1a18}
+.dpanel .sw{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.6)}
+.dpanel .sl{display:grid;gap:8px;font-size:14px;color:#fff;margin:0}
+.dpanel .radlbl{display:flex;justify-content:space-between;font-size:12px;opacity:.6;margin-bottom:-4px}.dpanel .radlbl i{font-style:normal}
+.dpanel .sub2{font-size:12px;opacity:.7;letter-spacing:.06em;text-transform:uppercase}
+.dpanel .dact{display:flex;gap:6px;flex-wrap:wrap}
+.dpanel .dact .btn{padding:9px 14px;font-size:14px;background:#fff;color:#1d1a18}
+.dpanel .dact .ghost2{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.dpanel .dact .x2{margin-left:auto;padding:9px 12px}
+.dpanel .note{margin:0;min-height:0}
+
+.dpanel .phl{display:grid;gap:6px;max-height:22vh;overflow-y:auto}
+.dpanel .phrow{display:flex;align-items:center;gap:12px;padding:6px 8px;margin:0;border-radius:14px;background:rgba(255,255,255,.08);cursor:pointer;color:#fff;letter-spacing:0}
+.mp .editpill[hidden]{display:none}
+.dpanel .phrow img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+.dpanel .phrow span{flex:1 1 60%;min-width:0;font-size:14px}
+.dpanel .phrow{flex-wrap:wrap;row-gap:8px}.dpanel .phrow b{white-space:nowrap}.dpanel .phrow span+b{margin-left:56px}
+.dpanel .phrow b{font-size:13px;padding:6px 12px;border-radius:999px;background:#fff;color:#1d1a18}
+.dpanel .dx{position:absolute;top:-52px;right:14px;width:42px;height:42px;border-radius:50%;border:0;background:#fff;color:#1d1a18;font-size:18px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+.dpanel .tabs2{padding-right:4px}
+
+/* прозрачность кнопок, букв и сила обводки букв — ползунки в редакторе */
+.mp{--bf:.05;--to:1;--ts:.6}
+.mp .acts .mb,.mp .acts .bwrap{background:rgba(255,255,255,var(--bf))}
+.mp .acts .main{background:color-mix(in srgb,var(--t-accent) calc(var(--bf) * 100% + 17%),transparent)}
+.mp .hname{opacity:var(--to)}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board button,.mp .acts .board .bt{color:rgba(255,255,255,var(--to))}
+.mp .hname,.mp .acts .main,.mp .acts .mb,.mp .acts .board{text-shadow:0 0 1px rgba(0,0,0,var(--ts)),0 1px 3px rgba(0,0,0,var(--ts)),0 2px 12px rgba(0,0,0,calc(var(--ts) * .8))}
+.mp[data-tcolor="dark"] .hname{text-shadow:0 0 1px rgba(255,255,255,var(--ts)),0 1px 6px rgba(255,255,255,var(--ts))}
+
+.mp .menu.first.free{position:relative}
+.mp .menu.first.free .hhead,.mp .menu.first.free .acts{display:contents}
+.mp .menu.first.free [data-b]{position:absolute;margin:0;box-sizing:border-box}
+.mp .menu.first.free .hint{position:absolute;left:4%;bottom:12%}
+.mp.arrange [data-b]{outline:2px dashed rgba(255,255,255,.9);outline-offset:4px;touch-action:none;cursor:grab}
+.mp.arrange [data-b].dragging{cursor:grabbing;outline-style:solid;z-index:5}
+.mp.arrange .menu.first{touch-action:none}
+
+.mp.bgedit .slides{touch-action:none;overflow-x:hidden}
+.mp.bgedit .slide .menu{pointer-events:none;opacity:.55}
+.mp.bgedit .slide .bg{outline:3px dashed rgba(255,255,255,.8);outline-offset:-10px}
+.dpanel .zoomhint{font-size:13px;opacity:.9;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dpanel .zoomhint .ch button{padding:5px 12px}
+
+.crop{position:fixed;inset:0;z-index:70;background:rgba(10,9,8,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 16px;touch-action:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.crop-t{font-size:20px;font-weight:700}
+.crop-c{width:min(78vw,320px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 0 0 2000px rgba(0,0,0,.25)}
+.crop-c{background:#2a2624}
+.crop-c img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.crop-h{font-size:13px;opacity:.8;text-align:center}
+.crop-b{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.crop-b button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;padding:9px 14px;border-radius:999px;font-size:15px;cursor:pointer}
+.crop-b .ok{background:#fff;color:#1d1a18;font-weight:650}
+.dpanel .phrow b.adj{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+.mp .storyava .in img{transform-origin:center;object-position:50% 30%}
+.dpanel{transition:transform .25s ease,opacity .25s ease}
+.dpanel.peek{transform:translateY(calc(100% - 46px));opacity:.5;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.dpanel{transition:none}}
+
+.adjbar{position:fixed;z-index:46;left:12px;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 4px);padding:10px 12px;border-radius:20px;background:rgba(24,22,21,.7);color:#fff;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:grid;gap:8px}
+.adjbar .ah{font-size:13px;opacity:.9;text-align:center}
+.adjbar .ab{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.adjbar button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;cursor:pointer}
+.adjbar .ok{background:#fff;color:#1d1a18;font-weight:650}
+.mp.bgedit .slide .menu{opacity:1}
+.mp.bgedit .slide .bg{outline:0}
+.mp.bgedit .topbar,.mp.bgedit .dots{visibility:hidden}
+.dpanel[hidden]{display:none}
+
+/* ширина и высота кнопок главного экрана */
+.mp .acts{width:calc(var(--aw,50) * 1% - 16px);min-width:150px;max-width:none}
+.mp .acts .main{padding-block:var(--bh,11px)}
+.mp .acts .mb{padding-block:calc(var(--bh,11px) - 1px)}
+.dpanel .dhead{display:flex;align-items:center;gap:10px;min-height:32px;padding-right:4px}
+.dpanel .dhead b{font-size:16px}
+.dpanel .dback{background:rgba(255,255,255,.12);border:0;color:#fff;padding:7px 12px;border-radius:999px;font-size:14px;cursor:pointer}
+.dpanel .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.dpanel .dgrid button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:13px;cursor:pointer;text-align:center}
+.dpanel .dgrid span{font-size:20px;line-height:1}
+.dpanel .tabs2{display:none}
+
+/* имя мастера: свой шрифт, размер, прозрачность и обводка */
+.mp .hname{opacity:var(--no,1);--sc:0,0,0;text-shadow:0 0 1px rgba(var(--sc),var(--nts)),0 1px 3px rgba(var(--sc),var(--nts)),0 2px 12px rgba(var(--sc),calc(var(--nts) * .8))}
+.mp[data-noc="light"] .hname{--sc:255,255,255}
+.mp .hname h1{font-family:var(--nf,system-ui,sans-serif);font-size:calc(28px * var(--ns,1))}
+.mp .hname .sub{font-size:calc(15px * var(--ns,1))}
+.mp[data-tbg="glass"] .hname{text-shadow:none}
+.dpanel .subs{margin-bottom:2px}
+.dpanel .subs button{padding:6px 11px;font-size:13px}
+.dpanel .fonts{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.dpanel .fonts button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:20px;cursor:pointer}
+.dpanel .fonts button small{font:12px system-ui,sans-serif;opacity:.7}
+.dpanel .fonts button.on{background:#fff;color:#1d1a18}
+
+/* стекло под именем и стекло рамок: можно сделать полностью прозрачным (вместе с размытием) */
+.mp[data-tbg="glass"] .hname{background:rgba(28,24,22,var(--tba,.4));-webkit-backdrop-filter:blur(var(--tbb,8px));backdrop-filter:blur(var(--tbb,8px))}
+.mp[data-tbg="glass"][data-tbk="light"] .hname{background:rgba(255,255,255,var(--tba,.4))}
+.mp[data-tbg="glass"][data-tbk="tint"] .hname{background:color-mix(in srgb,var(--t-accent) calc(var(--tba,.4) * 100%),transparent)}
+.mp .slide .panel.on-img{-webkit-backdrop-filter:blur(var(--gb,8px));backdrop-filter:blur(var(--gb,8px))}
+
+/* подпись (специальность, город) и рейтинг — отдельный блок со своими настройками */
+.mp .hcol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mp .menu.first.free .hcol{display:contents}
+.mp .hinfo{color:var(--ic,#fff);opacity:var(--io,1);font-family:var(--if,inherit);--sc2:0,0,0;text-shadow:0 0 1px rgba(var(--sc2),var(--its,.6)),0 1px 3px rgba(var(--sc2),var(--its,.6)),0 2px 10px rgba(var(--sc2),calc(var(--its,.6) * .8))}
+.mp[data-ioc="light"] .hinfo{--sc2:255,255,255}
+.mp .hinfo .sub{font-size:calc(15px * var(--is,1));opacity:1}
+.mp .hinfo .score{font-size:calc(13px * var(--is,1));margin-top:4px;opacity:1}
+.mp .hinfo .score svg{width:calc(20px * var(--is,1));height:calc(20px * var(--is,1))}
+.mp[data-ibg="glass"] .hinfo{padding:8px 12px;border-radius:var(--r-btn);background:rgba(28,24,22,var(--iba,.4));-webkit-backdrop-filter:blur(var(--ibb,8px));backdrop-filter:blur(var(--ibb,8px));text-shadow:none}
+.mp[data-ibg="glass"][data-ibk="light"] .hinfo{background:rgba(255,255,255,var(--iba,.4))}
+.mp[data-ibg="glass"][data-ibk="tint"] .hinfo{background:color-mix(in srgb,var(--t-accent) calc(var(--iba,.4) * 100%),transparent)}
+.mp .hname{text-shadow:0 0 1px rgba(var(--sc),var(--nts)),0 1px 3px rgba(var(--sc),var(--nts)),0 2px 12px rgba(var(--sc),calc(var(--nts) * .8))}
+.mp[data-tcolor="dark"] .hinfo,.mp[data-tcolor="cream"] .hinfo,.mp[data-tcolor="accent"] .hinfo,.mp[data-tcolor="custom"] .hinfo{color:var(--ic,#fff)}
+
+/* текст кнопок главного экрана */
+.mp{--bsc:0,0,0;--ssc:0,0,0}
+.mp[data-boc="light"]{--bsc:255,255,255}
+.mp[data-soc="light"]{--ssc:255,255,255}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board button,.mp .acts .board .bt{font-family:var(--btf,inherit);color:rgba(255,255,255,var(--to))}
+.mp[data-btc="custom"] .acts .main,.mp[data-btc="custom"] .acts .mb,.mp[data-btc="custom"] .acts .board button,.mp[data-btc="custom"] .acts .board .bt{color:color-mix(in srgb,var(--btc) calc(var(--to) * 100%),transparent)}
+.mp .acts .main{font-size:calc(15px * var(--bts,1))}
+.mp .acts .mb,.mp .acts .board button{font-size:calc(14px * var(--bts,1))}
+.mp .hname,.mp .acts .main,.mp .acts .mb,.mp .acts .board{}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board{text-shadow:0 0 1px rgba(var(--bsc),var(--ts)),0 1px 3px rgba(var(--bsc),var(--ts)),0 2px 12px rgba(var(--bsc),calc(var(--ts) * .8))}
+/* текст в рамках остальных слайдов */
+.mp .slide .panel{font-family:var(--stf,inherit);text-shadow:0 0 1px rgba(var(--ssc),var(--sts2)),0 1px 3px rgba(var(--ssc),var(--sts2))}
+.mp .slide .panel > *{opacity:var(--sto,1)}
+.mp[data-stc="custom"] .slide .panel{color:var(--stc)}
+.mp .slide .panel h2.st{font-size:calc(24px * var(--sts,1))}
+.mp .slide .panel .txt,.mp .slide .panel .board button{font-size:calc(15px * var(--sts,1))}
+.dpanel .els{padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.15)}
+.dpanel .els button{font-weight:600}
+
+.mp.pick .hname,.mp.pick .hinfo,.mp.pick .acts .main,.mp.pick .acts .mb,.mp.pick .acts .bwrap,.mp.pick .slide .panel{outline:2px dashed rgba(255,255,255,.75);outline-offset:3px;cursor:pointer}
+.mp.pick .picked{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px rgba(255,255,255,.18)}
+.dpanel .pickhint{font-size:15px;line-height:1.45;padding:4px 2px}
+.dpanel .selinfo{font-size:14px;line-height:1.4;opacity:.95}
+.dpanel .slnav{display:flex;align-items:center;gap:8px;padding:6px;border-radius:14px;background:rgba(255,255,255,.1)}
+.dpanel .slnav span{flex:1;font-size:13px;text-align:center;line-height:1.3}
+.dpanel .slnav button{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:#1d1a18;font-size:20px;cursor:pointer}
+.dpanel .slnav button:disabled{opacity:.3;cursor:default}
+/* «Записаться» выглядит как остальные кнопки главного экрана */
+.mp .acts .main{background:rgba(255,255,255,var(--bf))!important;font-weight:600}
+
+/* прозрачность букв = прозрачность цвета заливки (контур остаётся); контур букв — своя толщина и цвет */
+.mp .hname{opacity:1}
+.mp .hname h1{color:color-mix(in srgb,var(--nc,#fff) calc(var(--no,1) * 100%),transparent)!important;-webkit-text-stroke:var(--nkw,0px) var(--nkc,#000);paint-order:stroke fill}
+.mp .hinfo{opacity:1;color:color-mix(in srgb,var(--ic,#fff) calc(var(--io,1) * 100%),transparent)!important}
+.mp .hinfo .sub,.mp .hinfo .score{-webkit-text-stroke:var(--ikw,0px) var(--ikc,#000);paint-order:stroke fill}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board button,.mp .acts .board .bt{-webkit-text-stroke:var(--bkw,0px) var(--bkc,#000);paint-order:stroke fill}
+.mp .slide .panel > *{opacity:1}
+.mp .slide .panel{color:color-mix(in srgb,var(--stc,#fff) calc(var(--sto,1) * 100%),transparent)}
+.mp[data-glass="light"] .slide .panel{color:color-mix(in srgb,var(--stc,#1d1a18) calc(var(--sto,1) * 100%),transparent)}
+.mp .slide .panel h2,.mp .slide .panel .txt,.mp .slide .panel .board button,.mp .slide .panel .svc{-webkit-text-stroke:var(--skw,0px) var(--skc,#000);paint-order:stroke fill;color:inherit}
+.mp .slide .panel .board .bm,.mp .slide .panel .svc .m{color:inherit;opacity:.8}
+
+/* тень букв гаснет вместе с заливкой: прозрачная буква остаётся прозрачной, а не тёмной */
+.mp .hname{text-shadow:0 0 1px rgba(var(--sc),calc(var(--nts) * var(--no,1))),0 1px 3px rgba(var(--sc),calc(var(--nts) * var(--no,1))),0 2px 12px rgba(var(--sc),calc(var(--nts) * var(--no,1) * .8))}
+.mp .hinfo{text-shadow:0 0 1px rgba(var(--sc2),calc(var(--its,.6) * var(--io,1))),0 1px 3px rgba(var(--sc2),calc(var(--its,.6) * var(--io,1))),0 2px 10px rgba(var(--sc2),calc(var(--its,.6) * var(--io,1) * .8))}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board{text-shadow:0 0 1px rgba(var(--bsc),calc(var(--ts) * var(--to))),0 1px 3px rgba(var(--bsc),calc(var(--ts) * var(--to))),0 2px 12px rgba(var(--bsc),calc(var(--ts) * var(--to) * .8))}
+.mp .slide .panel{text-shadow:0 0 1px rgba(var(--ssc),calc(var(--sts2) * var(--sto,1))),0 1px 3px rgba(var(--ssc),calc(var(--sts2) * var(--sto,1)))}
+.mp[data-tbg="glass"] .hname,.mp[data-ibg="glass"] .hinfo{text-shadow:none}
+
+/* контур букв: тонкая линия, а к 100% буква целиком становится цвета контура (без «раздувания») */
+.mp .hname h1{-webkit-text-stroke:calc(var(--nkon,0) * .6px + var(--nkp,0) * 1.2px) var(--nkc,#000);paint-order:normal;
+  color:color-mix(in srgb,var(--nkc,#000) calc(var(--nkp,0) * 100%),color-mix(in srgb,var(--nc,#fff) calc(var(--no,1) * 100%),transparent))!important}
+.mp .hinfo .sub,.mp .hinfo .score{-webkit-text-stroke:calc(var(--ikon,0) * .5px + var(--ikp,0) * 1px) var(--ikc,#000);paint-order:normal;
+  color:color-mix(in srgb,var(--ikc,#000) calc(var(--ikp,0) * 100%),color-mix(in srgb,var(--ic,#fff) calc(var(--io,1) * 100%),transparent))}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board button,.mp .acts .board .bt{-webkit-text-stroke:calc(var(--bkon,0) * .5px + var(--bkp,0) * 1px) var(--bkc,#000);paint-order:normal;
+  color:color-mix(in srgb,var(--bkc,#000) calc(var(--bkp,0) * 100%),color-mix(in srgb,var(--btc,#fff) calc(var(--to,1) * 100%),transparent))!important}
+.mp .slide .panel h2,.mp .slide .panel .txt,.mp .slide .panel .board button,.mp .slide .panel .svc{-webkit-text-stroke:calc(var(--skon,0) * .5px + var(--skp,0) * 1px) var(--skc,#000);paint-order:normal;
+  color:color-mix(in srgb,var(--skc,#000) calc(var(--skp,0) * 100%),color-mix(in srgb,var(--stc,#fff) calc(var(--sto,1) * 100%),transparent))}
+.mp[data-glass="light"] .slide .panel h2,.mp[data-glass="light"] .slide .panel .txt,.mp[data-glass="light"] .slide .panel .board button,.mp[data-glass="light"] .slide .panel .svc{color:color-mix(in srgb,var(--skc,#000) calc(var(--skp,0) * 100%),color-mix(in srgb,var(--stc,#1d1a18) calc(var(--sto,1) * 100%),transparent))}
+
+/* контур делаем тенями по кругу: линия только снаружи букв, без внутренних пересечений */
+.mp{--nw:calc(var(--nkon,0) * 1px);--iw:calc(var(--ikon,0) * .8px);--bw:calc(var(--bkon,0) * .8px);--sw:calc(var(--skon,0) * .8px)}
+.mp .hname h1,.mp .hinfo .sub,.mp .hinfo .score,.mp .acts .main,.mp .acts .mb,.mp .acts .board button,.mp .acts .board .bt,.mp .slide .panel h2,.mp .slide .panel .txt,.mp .slide .panel .board button,.mp .slide .panel .svc{-webkit-text-stroke:0 transparent!important}
+.mp .hname h1{text-shadow:calc(1 * var(--nw)) calc(0 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(-1 * var(--nw)) calc(0 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0 * var(--nw)) calc(1 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0 * var(--nw)) calc(-1 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0.7 * var(--nw)) calc(0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(-0.7 * var(--nw)) calc(0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0.7 * var(--nw)) calc(-0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(-0.7 * var(--nw)) calc(-0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),0 1px 3px rgba(var(--sc),calc(var(--nts) * var(--no,1))),0 2px 12px rgba(var(--sc),calc(var(--nts) * var(--no,1) * .8))}
+.mp .hinfo .sub,.mp .hinfo .score{text-shadow:calc(1 * var(--iw)) calc(0 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(-1 * var(--iw)) calc(0 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0 * var(--iw)) calc(1 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0 * var(--iw)) calc(-1 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0.7 * var(--iw)) calc(0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(-0.7 * var(--iw)) calc(0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0.7 * var(--iw)) calc(-0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(-0.7 * var(--iw)) calc(-0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),0 1px 3px rgba(var(--sc2),calc(var(--its,.6) * var(--io,1))),0 2px 10px rgba(var(--sc2),calc(var(--its,.6) * var(--io,1) * .8))}
+.mp .acts .main,.mp .acts .mb,.mp .acts .board button,.mp .acts .board .bt{text-shadow:calc(1 * var(--bw)) calc(0 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(-1 * var(--bw)) calc(0 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(0 * var(--bw)) calc(1 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(0 * var(--bw)) calc(-1 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(0.7 * var(--bw)) calc(0.7 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(-0.7 * var(--bw)) calc(0.7 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(0.7 * var(--bw)) calc(-0.7 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),calc(-0.7 * var(--bw)) calc(-0.7 * var(--bw)) 0 color-mix(in srgb,var(--bkc,#000) calc(var(--bkon,0) * 100%),transparent),0 1px 3px rgba(var(--bsc),calc(var(--ts) * var(--to))),0 2px 12px rgba(var(--bsc),calc(var(--ts) * var(--to) * .8))}
+.mp .slide .panel h2,.mp .slide .panel .txt,.mp .slide .panel .board button,.mp .slide .panel .svc{text-shadow:calc(1 * var(--sw)) calc(0 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(-1 * var(--sw)) calc(0 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(0 * var(--sw)) calc(1 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(0 * var(--sw)) calc(-1 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(0.7 * var(--sw)) calc(0.7 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(-0.7 * var(--sw)) calc(0.7 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(0.7 * var(--sw)) calc(-0.7 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),calc(-0.7 * var(--sw)) calc(-0.7 * var(--sw)) 0 color-mix(in srgb,var(--skc,#000) calc(var(--skon,0) * 100%),transparent),0 1px 3px rgba(var(--ssc),calc(var(--sts2) * var(--sto,1)))}
+.mp[data-tbg="glass"] .hname h1{text-shadow:calc(1 * var(--nw)) calc(0 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(-1 * var(--nw)) calc(0 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0 * var(--nw)) calc(1 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0 * var(--nw)) calc(-1 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0.7 * var(--nw)) calc(0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(-0.7 * var(--nw)) calc(0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(0.7 * var(--nw)) calc(-0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent),calc(-0.7 * var(--nw)) calc(-0.7 * var(--nw)) 0 color-mix(in srgb,var(--nkc,#000) calc(var(--nkon,0) * 100%),transparent)}
+.mp[data-ibg="glass"] .hinfo .sub,.mp[data-ibg="glass"] .hinfo .score{text-shadow:calc(1 * var(--iw)) calc(0 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(-1 * var(--iw)) calc(0 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0 * var(--iw)) calc(1 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0 * var(--iw)) calc(-1 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0.7 * var(--iw)) calc(0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(-0.7 * var(--iw)) calc(0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(0.7 * var(--iw)) calc(-0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent),calc(-0.7 * var(--iw)) calc(-0.7 * var(--iw)) 0 color-mix(in srgb,var(--ikc,#000) calc(var(--ikon,0) * 100%),transparent)}
+
+/* когда контур включён — текст рисуется через фильтр (буква сплошная, цвета задаёт фильтр) */
+.mp[data-nk="on"] .hname h1{color:#fff!important;text-shadow:none!important;filter:url(#kf-n)}
+.mp[data-ik="on"] .hinfo .tx{color:#fff!important;text-shadow:none!important;filter:url(#kf-i)}
+.mp[data-bk="on"] .acts .tx{color:#fff!important;text-shadow:none!important;filter:url(#kf-b)}
+.mp[data-bk="on"] .acts .main,.mp[data-bk="on"] .acts .mb,.mp[data-bk="on"] .acts .board,.mp[data-bk="on"] .acts .board button,.mp[data-bk="on"] .acts .board .bt{text-shadow:none!important}
+.mp[data-sk="on"] .slide .panel h2,.mp[data-sk="on"] .slide .panel .txt,.mp[data-sk="on"] .slide .panel .tx,.mp[data-sk="on"] .slide .panel .svc .t{color:#fff!important;text-shadow:none!important;filter:url(#kf-s)}
+.mp .tx{display:inline-block}
+.mp .acts .board button .tx{display:block}
+.mp .pbody{-webkit-overflow-scrolling:touch}
+/* рамка слайда: заголовок закреплён, листается только список/текст под ним */
+.mp .panel.scroll{display:flex;flex-direction:column;overflow:hidden}
+.mp .panel.scroll > h2.st{flex:none}
+.mp .panel.scroll .pbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-right:-6px;padding-right:6px}
+/* табло на главном: заголовок «Услуги и цены» на месте, листается только список */
+.mp .acts .bwrap{max-height:none!important;overflow:hidden!important}
+.mp .acts .bwrap .board{display:flex;flex-direction:column}
+.mp .acts .bwrap .board .bt{flex:none}
+.mp .acts .bwrap .blist{max-height:26vh;overflow-y:auto;overscroll-behavior:contain}
+.mp .board .blist > button:first-child{border-top:0}
+.fwdpeek{position:fixed;inset:0;z-index:50;background-size:cover;background-position:center;transform:translateX(100%);box-shadow:-10px 0 30px rgba(0,0,0,.35);display:flex;align-items:flex-start;padding:90px 20px}
+.fwdpeek span{color:#fff;font-size:26px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.fwdtab{position:fixed;z-index:18;right:0;top:42%;display:flex;align-items:center;gap:4px;padding:10px 8px 10px 12px;border-radius:16px 0 0 16px;border-right:0;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;max-width:40vw}
+/* в списках: вертикаль держим в списке, а горизонталь отдаём листанию слайдов */
+.mp .pbody,.mp .acts .bwrap .blist{overflow-x:hidden;overscroll-behavior-x:auto!important;overscroll-behavior-y:contain!important}
+/* страница мастера не прокручивается целиком: вертикальный свайп по фону листает слайды, по рамке — её содержимое */
+main.bleed{padding-bottom:0}
+html:has(.mp),body:has(.mp){overflow:hidden;overscroll-behavior:none}
+.mp .slides{touch-action:pan-x}
+.mp .pbody,.mp .acts .bwrap .blist{touch-action:pan-x pan-y}
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Загрузка…</p></main>
+<nav class="tabs glass" id="tabs" hidden>
+  <button data-tab="masters">Главная</button>
+  <button data-tab="orders">Заказы</button>
+  <button data-tab="profile">Профиль</button>
+</nav>
+
+<script>
+const SB_URL = "https://wgjjbikgjjcanuuwcmke.supabase.co";
+const SB_KEY = "sb_publishable_7brAmE43EpRbtFdi0GjeDA_Rqhfnmsy";
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+const app = document.getElementById("app");
+const tabs = document.getElementById("tabs");
+let me = null, profile = null, chatChannel = null, feedFilter = {q:"", chip:null};
+
+const STATUS = {new:"Новый", confirmed:"Подтверждён", done:"Выполнен", cancelled:"Отменён"};
+/* Сервис для всех профессий. Категории в ленте подстраиваются под интересы человека */
+const CATS = { beauty:"Красота", repair:"Стройка и ремонт", auto:"Авто", edu:"Обучение", health:"Здоровье", events:"Праздники", pets:"Животные", other:"Другое" };
+const catOf = m => CATS[m.category] ? m.category : "other";
+function viewsGet(){ try { return JSON.parse(localStorage.getItem("views") || "{}"); } catch(e){ return {}; } }
+function viewsBump(cat){ try { const v = viewsGet(); v[cat] = (v[cat] || 0) + 1; localStorage.setItem("views", JSON.stringify(v)); } catch(e){} }
+let interests = {};
+const CAT_IC = {
+  all:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+  beauty:'<path d="M7 21v-5l-2.4-3.3a1.5 1.5 0 0 1 2.4-1.8L9 13V5.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V6.5a1.5 1.5 0 0 1 3 0V15c0 3.3-2.2 6-5.5 6z"/><ellipse cx="10.5" cy="5" rx="1" ry="1.3" fill="currentColor"/><ellipse cx="13.5" cy="4" rx="1" ry="1.3" fill="currentColor"/><ellipse cx="16.5" cy="6" rx="1" ry="1.3" fill="currentColor"/>',
+  repair:'<path d="M13 3.5l7.5 7.5-3 3L10 6.5z"/><path d="M11.5 9 3.6 16.9a2.1 2.1 0 0 0 3 3l7.9-7.9"/>',
+  auto:'<path d="M3 13l2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v4H3z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/><path d="M3 13h18"/>',
+  edu:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.2 9 2.2 12 0v-5M22 9v6"/>',
+  health:'<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/><path d="M12 9v5M9.5 11.5h5"/>',
+  events:'<ellipse cx="12" cy="9" rx="5.5" ry="6.5"/><path d="M11 15.5h2l-1 1.5zM12 17c0 2-2 2.5-1 5"/>',
+  pets:'<circle cx="6" cy="11" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="11" r="1.8"/><path d="M12 12c-3 0-5 3.5-5 5.5S9 20 12 19s5 1 5-1.5-2-5.5-5-5.5z"/>',
+  other:'<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
+};
+const catIcon = k => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${CAT_IC[k] || CAT_IC.other}</svg>`;
+function openDrawer(open){
+  const d = document.getElementById("drawer"), bg = document.getElementById("drawerBg"); if (!d) return;
+  d.classList.toggle("open", open); bg.classList.toggle("open", open);
+}
+/* назад со страницы мастера: свайп слева направо (на первом слайде или когда слайды листаются вниз) */
+(() => {
+  let g = null;
+  document.addEventListener("touchstart", e => {
+    const page = document.querySelector(".mp"); if (!page || document.querySelector(".sv,.sheet,.crop,.dpanel,.adjbar,.wview,.wmenu")) return;
+    const tr = page.querySelector("#slides"), t = e.touches[0];
+    const atStart = !tr || tr.scrollLeft < 5;
+    if (!atStart) return;
+    g = { sx: t.clientX, sy: t.clientY, dir: null, dx: 0, page };
+  }, { passive:true });
+  document.addEventListener("touchmove", e => {
+    if (!g) return; const t = e.touches[0], dx = t.clientX - g.sx, dy = t.clientY - g.sy;
+    if (!g.dir){ if (dx > 10 && dx > Math.abs(dy)) g.dir = "h"; else if (Math.abs(dy) > 10 || dx < -10) { g = null; return; } else return; }
+    g.dx = Math.max(0, dx);
+    g.page.style.transition = "none"; g.page.style.transform = `translateX(${g.dx}px)`;
+    if (e.cancelable) e.preventDefault();
+  }, { passive:false });
+  document.addEventListener("touchend", () => {
+    if (!g || !g.dir) { g = null; return; }
+    const page = g.page, out = g.dx > innerWidth * .3; g = null;
+    page.style.transition = "transform .22s ease"; page.style.transform = out ? "translateX(100%)" : "";
+    if (out) setTimeout(() => { const b = document.getElementById("back"); b ? b.click() : go("masters"); }, 200);
+  });
+})();
+/* вперёд: с главной свайп справа налево возвращает к мастеру, у которого только что были */
+let lastMasterId = null, resumeSlide = false; const lastSlide = {};
+(() => {
+  let g = null;
+  const can = () => lastMasterId && !document.querySelector(".mp,.sv,.sheet,.crop,.wview,.wmenu") && document.getElementById("feed") && !(document.getElementById("drawer") || {}).classList?.contains("open");
+  document.addEventListener("touchstart", e => {
+    if (!can()) return; const t = e.touches[0]; if (t.clientX < innerWidth * .45) return;
+    g = { sx: t.clientX, sy: t.clientY, dir: null, dx: 0, el: null };
+  }, { passive:true });
+  document.addEventListener("touchmove", e => {
+    if (!g) return; const t = e.touches[0], dx = t.clientX - g.sx, dy = t.clientY - g.sy;
+    if (!g.dir){ if (dx < -10 && Math.abs(dx) > Math.abs(dy)) g.dir = "h"; else if (Math.abs(dy) > 10 || dx > 10) { g = null; return; } else return; }
+    if (!g.el){ const m = mastersCache.find(x => x.id === lastMasterId); if (!m) { g = null; return; }
+      g.el = document.createElement("div"); g.el.className = "fwdpeek"; g.el.style.backgroundImage = `url('${coverOf(m)}')`;
+      g.el.innerHTML = `<span>${esc(m.display_name)}</span>`; document.body.appendChild(g.el); }
+    g.dx = Math.min(0, dx); g.el.style.transform = `translateX(calc(100% + ${g.dx}px))`;
+    if (e.cancelable) e.preventDefault();
+  }, { passive:false });
+  document.addEventListener("touchend", () => {
+    if (!g || !g.el) { g = null; return; }
+    const el = g.el, go2 = g.dx < -innerWidth * .3; g = null;
+    el.style.transition = "transform .22s ease"; el.style.transform = go2 ? "translateX(0)" : "translateX(100%)";
+    setTimeout(() => { if (go2) { resumeSlide = true; viewMaster(lastMasterId); } setTimeout(() => el.remove(), go2 ? 120 : 0); }, 220);
+  });
+})();
+/* жест: меню тянется за пальцем. Тянуть вправо из левой части экрана — открыть, влево — закрыть */
+(() => {
+  let g = null;
+  const el = () => document.getElementById("drawer");
+  document.addEventListener("touchstart", e => {
+    const d = el(); if (!d || document.querySelector(".mp,.sv,.wview,.wmenu")) return;
+    const t = e.touches[0], open = d.classList.contains("open");
+    if (!open && t.clientX > innerWidth * .45) return;
+    g = { sx: t.clientX, sy: t.clientY, open, dir: null, w: d.offsetWidth, dx: 0 };
+  }, { passive:true });
+  document.addEventListener("touchmove", e => {
+    if (!g) return; const d = el(); if (!d) { g = null; return; }
+    const t = e.touches[0], dx = t.clientX - g.sx, dy = t.clientY - g.sy;
+    if (!g.dir){ if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) g.dir = "h"; else if (Math.abs(dy) > 8) { g = null; return; } else return; }
+    g.dx = dx;
+    const pos = g.open ? Math.min(0, dx) : Math.min(0, -g.w + Math.max(0, dx));
+    d.style.transition = "none"; d.style.transform = `translateX(${pos}px)`;
+    const bg = document.getElementById("drawerBg"); bg.style.transition = "none"; bg.style.opacity = String(1 + pos / g.w);
+    if (e.cancelable) e.preventDefault();
+  }, { passive:false });
+  document.addEventListener("touchend", () => {
+    if (!g) return; const d = el(), bg = document.getElementById("drawerBg");
+    if (d && g.dir){
+      d.style.transition = d.style.transform = ""; bg.style.transition = bg.style.opacity = "";
+      openDrawer(g.open ? g.dx > -g.w / 3 : g.dx > g.w / 4);
+    }
+    g = null;
+  });
+})();
+
+const THEMES = {
+  warm:   {name:"Тёплый",  bg:"#f4ece4",card:"#fffaf5",text:"#2b211b",muted:"#7b6a5d",accent:"#8e5233",on:"#fff",   layout:"full", art:["#ecd3bd","#b48a6c","#5e4436"]},
+  night:  {name:"Ночь",    bg:"#111315",card:"#1c1f22",text:"#f1ede6",muted:"#a39d94",accent:"#d2b072",on:"#1a1408",layout:"full", art:["#3a3f46","#15171a","#55504a"]},
+  fresh:  {name:"Свежий",  bg:"#eef4f0",card:"#ffffff",text:"#17302a",muted:"#5c7069",accent:"#2c7f66",on:"#fff",   layout:"card", art:["#dcefe6","#9cc5b4","#4a6a5e"]},
+  minimal:{name:"Минимал", bg:"#ffffff",card:"#f4f4f3",text:"#141414",muted:"#6b6b6b",accent:"#141414",on:"#fff",   layout:"card", art:["#f2f2f1","#cfcfcd","#4c4c4c"]},
+  rose:   {name:"Пудровый",bg:"#f8eef0",card:"#fffafb",text:"#3a1f27",muted:"#87646d",accent:"#a84a63",on:"#fff",   layout:"full", art:["#f5dbe0","#d6a0ad","#6e4450"]},
+};
+const themeOf = p => THEMES[p?.theme] || THEMES.warm;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = d => d ? new Date(d).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "время не указано";
+const money = p => p == null ? "" : Number(p).toLocaleString("ru-RU") + " ₽";
+const initials = n => (n||"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+const showErr = (el, e) => { el.textContent = e?.message || String(e); };
+
+/* ---------- Сгенерированные картинки-заглушки (пока мастер не загрузил фото) ---------- */
+const artCache = {};
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1),16);
+  const f = v => Math.max(0, Math.min(255, v + amt));
+  return `rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`;
+}
+function art(seed, themeKey, w=720, h=900){
+  const key = seed + themeKey + w + h;
+  if (artCache[key]) return artCache[key];
+  const pal = (THEMES[themeKey]||THEMES.warm).art;
+  let s = 0; for (const ch of String(seed)) s = Math.imul(s ^ ch.charCodeAt(0), 2654435761);
+  const r = () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ t>>>15, t|1); t ^= t + Math.imul(t ^ t>>>7, t|61); return ((t ^ t>>>14)>>>0)/4294967296; };
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d");
+  let g = x.createLinearGradient(0,0,0,h); g.addColorStop(0,pal[0]); g.addColorStop(1,pal[1]);
+  x.fillStyle = g; x.fillRect(0,0,w,h);
+  // мягкое боке
+  x.filter = "blur(28px)";
+  for (let i=0;i<11;i++){
+    x.globalAlpha = .18 + r()*.3;
+    x.fillStyle = r() > .4 ? "#fff" : shade(pal[0].replace(/^#/,"#"), 25);
+    x.beginPath(); x.arc(r()*w, r()*h*.65, 40 + r()*120, 0, 7); x.fill();
+  }
+  x.filter = "none"; x.globalAlpha = 1;
+  // поверхность
+  const sy = h*.6;
+  g = x.createLinearGradient(0,sy,0,h); g.addColorStop(0,shade(pal[1].length===7?pal[1]:"#999999",-10)); g.addColorStop(1,shade(pal[1].length===7?pal[1]:"#999999",-45));
+  x.fillStyle = g; x.fillRect(0,sy,w,h-sy);
+  // стопка камней
+  const cx = w*(.42 + r()*.16); let y = sy + h*.07;
+  const n = 3 + Math.floor(r()*2); let sw = w*(.42 + r()*.1);
+  for (let i=0;i<n;i++){
+    const rw = sw/2, rh = sw*(.16 + r()*.05);
+    const ox = (r()-.5)*sw*.12;
+    x.save(); x.filter = "blur(10px)"; x.globalAlpha = .35; x.fillStyle = "#000";
+    x.beginPath(); x.ellipse(cx+ox+8, y+rh*.55, rw*.95, rh*.45, 0, 0, 7); x.fill(); x.restore();
+    const base = pal[2];
+    const rg = x.createRadialGradient(cx+ox-rw*.35, y-rh*.6, 4, cx+ox, y, rw*1.1);
+    rg.addColorStop(0, shade(base, 70)); rg.addColorStop(.45, shade(base, 10)); rg.addColorStop(1, shade(base, -40));
+    x.fillStyle = rg; x.beginPath(); x.ellipse(cx+ox, y, rw, rh, (r()-.5)*.08, 0, 7); x.fill();
+    y -= rh*1.55; sw *= .74 + r()*.06;
+  }
+  // веточка
+  if (r() > .25){
+    const bx = cx + sw*.2, by = y + 10;
+    x.strokeStyle = "#5d7a4f"; x.lineWidth = 3; x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx+60, by-90, bx+150, by-140); x.stroke();
+    for (let i=1;i<=6;i++){
+      const t = i/7, px = bx + 150*t, py = by - 140*t + Math.sin(t*3)*12;
+      for (const side of [-1,1]){
+        x.save(); x.translate(px,py); x.rotate(-0.7 + side*0.9);
+        const lg = x.createLinearGradient(0,0,34,0); lg.addColorStop(0,"#6f9461"); lg.addColorStop(1,"#a9c79a");
+        x.fillStyle = lg; x.beginPath(); x.ellipse(18,0,20,7,0,0,7); x.fill(); x.restore();
+      }
+    }
+  }
+  return artCache[key] = c.toDataURL("image/jpeg", .86);
+}
+
+/* «фото» кабинета, нарисованное кодом (пока мастер не загрузил своё) */
+const ROOM = {warm:{wall:["#efe0cf","#c9a688"],floor:"#7a5640",table:"#e9dccb",accent:"#b7835c",light:"#fff3df"},
+  night:{wall:["#3b3633","#1c1a19"],floor:"#2a211c",table:"#4a3f39",accent:"#c9a26a",light:"#ffcf8a"},
+  fresh:{wall:["#e7f1ea","#b9d3c6"],floor:"#8f8a7c",table:"#f6f7f3",accent:"#5f9a82",light:"#ffffff"},
+  minimal:{wall:["#f3f2ef","#d6d4cf"],floor:"#a39d94",table:"#ffffff",accent:"#777",light:"#ffffff"},
+  rose:{wall:["#f6e3e5","#d9aeb6"],floor:"#8c6a66",table:"#fbf1f2",accent:"#c27a8a",light:"#fff4f0"}};
+function roomArt(seed, themeKey, w=720, h=1280){
+  const key = "room" + seed + themeKey + w + h;
+  if (artCache[key]) return artCache[key];
+  const P = ROOM[themeKey] || ROOM.warm;
+  let s = 7; for (const ch of String(seed)) s = Math.imul(s ^ ch.charCodeAt(0), 2654435761);
+  const r = () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ t>>>15, t|1); t ^= t + Math.imul(t ^ t>>>7, t|61); return ((t ^ t>>>14)>>>0)/4294967296; };
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d");
+  const fy = h*.64; // линия пола
+  // стена
+  let g = x.createLinearGradient(0,0,w,fy); g.addColorStop(0,P.wall[0]); g.addColorStop(1,P.wall[1]);
+  x.fillStyle = g; x.fillRect(0,0,w,fy);
+  // окно со светом
+  const wl = r() > .5, wx = wl ? w*.06 : w*.52, ww = w*.42, wy = h*.12, wh = h*.36;
+  x.save(); x.filter = "blur(18px)"; x.fillStyle = P.light; x.globalAlpha = .55; x.fillRect(wx-20, wy-20, ww+40, wh+40); x.restore();
+  g = x.createLinearGradient(wx,wy,wx,wy+wh); g.addColorStop(0,"#ffffff"); g.addColorStop(1,P.light);
+  x.fillStyle = g; x.fillRect(wx,wy,ww,wh);
+  x.fillStyle = shade(P.wall[1],-30); x.globalAlpha = .55;
+  x.fillRect(wx+ww/2-3, wy, 6, wh); x.fillRect(wx, wy+wh*.45, ww, 6);
+  x.globalAlpha = 1;
+  // занавеска
+  x.fillStyle = P.light; x.globalAlpha = .7;
+  for (let i=0;i<5;i++){ x.fillRect(wl ? wx+ww-8+i*9 : wx-38+i*9, wy-10, 7, wh+30); }
+  x.globalAlpha = 1;
+  // лучи
+  x.save(); x.globalAlpha = .12; x.fillStyle = P.light; x.beginPath();
+  x.moveTo(wx, wy+wh); x.lineTo(wx+ww, wy+wh); x.lineTo(wl ? w*.95 : w*.55, h*.95); x.lineTo(wl ? w*.25 : -w*.1, h*.95); x.fill(); x.restore();
+  // пол
+  g = x.createLinearGradient(0,fy,0,h); g.addColorStop(0,shade(P.floor,25)); g.addColorStop(1,shade(P.floor,-25));
+  x.fillStyle = g; x.fillRect(0,fy,w,h-fy);
+  x.strokeStyle = shade(P.floor,-35); x.globalAlpha = .35; x.lineWidth = 2;
+  for (let i=0;i<9;i++){ const yy = fy + (h-fy)*(i/9)**1.6; x.beginPath(); x.moveTo(0,yy); x.lineTo(w,yy); x.stroke(); }
+  x.globalAlpha = 1;
+  // полка со свечами
+  const sx = wl ? w*.58 : w*.08, sy = h*.3;
+  x.fillStyle = shade(P.floor,10); x.fillRect(sx, sy, w*.34, 10);
+  for (let i=0;i<3;i++){
+    const cx = sx + 30 + i*60, ch = 40 + i*18;
+    x.fillStyle = "#f6efe4"; x.fillRect(cx, sy-ch, 30, ch);
+    x.save(); x.filter = "blur(10px)"; x.fillStyle = "#ffcc77"; x.globalAlpha = .8; x.beginPath(); x.arc(cx+15, sy-ch-12, 18, 0, 7); x.fill(); x.restore();
+    x.fillStyle = "#ffe2a0"; x.beginPath(); x.ellipse(cx+15, sy-ch-10, 4, 9, 0, 0, 7); x.fill();
+  }
+  // растение в углу
+  const px = wl ? w*.86 : w*.12, py = fy + h*.06;
+  for (let i=0;i<14;i++){
+    x.save(); x.translate(px, py - 90); x.rotate(-1.3 + i*.2 + (r()-.5)*.2);
+    const lg = x.createLinearGradient(0,0,0,-150); lg.addColorStop(0,"#3f6b45"); lg.addColorStop(1,"#86b37a");
+    x.fillStyle = lg; x.beginPath(); x.ellipse(0,-80,16,80,0,0,7); x.fill(); x.restore();
+  }
+  x.fillStyle = shade(P.accent,-10); x.beginPath(); x.moveTo(px-50,py-100); x.lineTo(px+50,py-100); x.lineTo(px+38,py); x.lineTo(px-38,py); x.fill();
+  // массажный стол
+  const tx = w*.14, tw = w*.72, ty = h*.6, th = h*.045;
+  x.save(); x.filter = "blur(14px)"; x.globalAlpha = .4; x.fillStyle = "#000"; x.beginPath(); x.ellipse(w*.5, h*.78, tw*.55, 26, 0, 0, 7); x.fill(); x.restore();
+  x.fillStyle = shade(P.table,-60);
+  for (const lx of [tx+30, tx+tw-46]) { x.fillRect(lx, ty+th, 16, h*.18); }
+  x.fillRect(tx+40, ty+th+h*.1, tw-80, 8);
+  g = x.createLinearGradient(0,ty,0,ty+th); g.addColorStop(0,shade(P.table,20)); g.addColorStop(1,shade(P.table,-25));
+  x.fillStyle = g; x.beginPath(); x.roundRect(tx, ty, tw, th, 22); x.fill();
+  // полотенце
+  x.fillStyle = "#ffffff"; x.globalAlpha = .95; x.beginPath(); x.roundRect(tx+tw*.45, ty-14, tw*.5, 26, 12); x.fill();
+  x.fillStyle = P.accent; x.globalAlpha = .6; x.fillRect(tx+tw*.47, ty-8, tw*.46, 4); x.globalAlpha = 1;
+  // свёрнутые полотенца и камни на краю
+  for (let i=0;i<2;i++){ x.fillStyle = i ? "#f4efe8" : "#ffffff"; x.beginPath(); x.ellipse(tx+60+i*52, ty-18, 26, 20, 0, 0, 7); x.fill();
+    x.strokeStyle = "rgba(0,0,0,.08)"; x.beginPath(); x.ellipse(tx+60+i*52, ty-18, 12, 9, 0, 0, 7); x.stroke(); }
+  // мягкое боке и виньетка — «как на фото»
+  x.save(); x.filter = "blur(30px)";
+  for (let i=0;i<7;i++){ x.globalAlpha = .12 + r()*.15; x.fillStyle = P.light; x.beginPath(); x.arc(r()*w, r()*h*.5, 40+r()*90, 0, 7); x.fill(); }
+  x.restore();
+  g = x.createRadialGradient(w/2,h*.45,h*.2,w/2,h*.5,h*.8); g.addColorStop(0,"rgba(0,0,0,0)"); g.addColorStop(1,"rgba(0,0,0,.35)");
+  x.fillStyle = g; x.fillRect(0,0,w,h);
+  return artCache[key] = c.toDataURL("image/jpeg", .85);
+}
+const coverOf = p => p.cover_url || roomArt(p.id, p.theme || "warm");
+
+/* смайлик вместо цифрового рейтинга; score от -5 до 5, null — новичок */
+function smiley(score, size=22){
+  const v = score == null ? 0 : Math.max(-5, Math.min(5, score));
+  const hue = 55 + v*13, sat = score == null ? 0 : 42 + Math.abs(v)*5, lig = score == null ? 78 : 58;
+  const curve = v*1.6;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="hsl(${hue} ${sat}% ${lig}%)"/><circle cx="8.3" cy="9.5" r="1.4" fill="#2a2522"/><circle cx="15.7" cy="9.5" r="1.4" fill="#2a2522"/><path d="M7 15 Q12 ${15+curve} 17 15" stroke="#2a2522" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+}
+const scoreLabel = s => s == null ? "Новый мастер" : s >= 3 ? "Отлично" : s >= 0 ? "Хорошо" : "Есть замечания";
+
+function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChannel = null; } }
+
+tabs.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  go(t.dataset.tab);
+});
+function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.tab === tab)); }
+function go(tab){
+  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab);
+  ({masters:viewMasters, orders:viewOrders, profile:viewProfile})[tab]();
+  window.scrollTo(0,0);
+}
+
+/* ---------- Вход / регистрация ---------- */
+function viewAuth(){
+  tabs.hidden = true; app.classList.remove("bleed");
+  app.innerHTML = `
+    <h1 style="margin-top:28px">Мастера рядом</h1>
+    <p class="muted" style="margin:0 0 18px">Массаж, косметология и другие услуги у мастеров вашего района.</p>
+    <div class="card glass">
+      <div class="oauth">
+        <button class="ob vk" data-oauth="custom:vk">Войти через ВКонтакте</button>
+        <button class="ob ya" data-oauth="custom:yandex">Войти через Яндекс</button>
+        <button class="ob gg" data-oauth="google">Войти через Google</button>
+      </div>
+      <div class="or"><span>или по почте</span></div>
+      <label for="name">Имя (для регистрации)</label><input id="name" autocomplete="name">
+      <label for="email">Почта</label><input id="email" type="email" autocomplete="email">
+      <label for="pass">Пароль, не меньше 6 символов</label><input id="pass" type="password" autocomplete="current-password">
+      <div class="stack"><button class="btn" id="login">Войти</button><button class="btn glassy" id="signup">Зарегистрироваться</button></div>
+      <div class="err" id="err"></div>
+    </div>
+    <p class="muted">Это тестовая версия. Вводите только выдуманные данные.</p>`;
+  const err = app.querySelector("#err");
+  const val = id => app.querySelector("#"+id).value.trim();
+  /* вход через ВКонтакте, Яндекс, Google: Supabase открывает окно сервиса и возвращает человека сюда уже вошедшим.
+     Google есть в Supabase готовый, ВКонтакте и Яндекс подключаются как свои провайдеры (custom:vk, custom:yandex) */
+  app.querySelectorAll("[data-oauth]").forEach(b => b.onclick = async () => {
+    err.textContent = "";
+    const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: location.origin + location.pathname } });
+    if (error) showErr(err, error);
+  });
+  app.querySelector("#login").onclick = async () => {
+    const { error } = await sb.auth.signInWithPassword({ email: val("email"), password: val("pass") });
+    if (error) showErr(err, error);
+  };
+  app.querySelector("#signup").onclick = async () => {
+    if (!val("name")) return err.textContent = "Укажите имя";
+    const { data, error } = await sb.auth.signUp({ email: val("email"), password: val("pass"), options: { data: { display_name: val("name") } } });
+    if (error) return showErr(err, error);
+    if (!data.session) err.textContent = "Аккаунт создан. Если вход не произошёл, выключите подтверждение почты в Supabase.";
+  };
+}
+
+async function loadProfile(){
+  const { data } = await sb.from("profiles").select("*").eq("id", me.id).single();
+  profile = data;
+}
+
+/* ---------- Лента мастеров ---------- */
+let mastersCache = [];
+async function viewMasters(){
+  app.innerHTML = `<h1>Мастера рядом</h1><p class="muted">Загрузка…</p>`;
+  const { data, error } = await sb.from("profiles")
+    .select("id, display_name, city, specialty, category, bio, avatar_url, cover_url, theme, design, slides, category, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)")
+    .eq("is_master", true).order("created_at");
+  if (error) return app.innerHTML = `<div class="err">${esc(error.message)}</div>`;
+  mastersCache = data;
+  // интересы: просмотры страниц (×1) и свои заказы (×3)
+  interests = viewsGet();
+  const { data: myOrders } = await sb.from("orders").select("master_id, client_id").eq("client_id", me.id);
+  (myOrders || []).forEach(o => { const mm = data.find(x => x.id === o.master_id); if (mm) interests[catOf(mm)] = (interests[catOf(mm)] || 0) + 3; });
+  const hasInt = Object.values(interests).some(v => v > 0);
+  const cats = Object.keys(CATS).filter(k => data.some(m => catOf(m) === k)).sort((a,b) => (interests[b] || 0) - (interests[a] || 0));
+  const chips = [...(hasInt ? [["for","Для вас"]] : []), ["all","Все"], ...cats.map(k => [k, CATS[k]])];
+  if (!feedFilter.chip || (feedFilter.chip !== "all" && !cats.includes(feedFilter.chip))) feedFilter.chip = "all";
+  app.innerHTML = `
+    <div class="row"><h1>Рядом с вами</h1></div>
+    <div class="muted">${esc(profile?.city || "Ваш район")}</div>
+    <div class="search glass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.55"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" placeholder="Что ищете: массаж, ремонт, репетитор…" value="${esc(feedFilter.q)}"></div>
+    ${feedFilter.chip !== "all" ? `<button class="filter glass" id="clr">${catIcon(feedFilter.chip).replace('width="28" height="28"','width="18" height="18"')} ${CATS[feedFilter.chip]} <span aria-label="Сбросить">✕</span></button>` : ""}
+    <div class="feed" id="feed"></div>
+    ${lastMasterId && mastersCache.some(x => x.id === lastMasterId) ? `<button class="fwdtab glass" id="fwd" aria-label="Вернуться к мастеру">${esc(mastersCache.find(x => x.id === lastMasterId).display_name.split(" ")[0])} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>` : ""}
+    <button class="pull glass" id="pull" aria-label="Категории"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>
+    <div class="drawer-bg" id="drawerBg"></div>
+    <nav class="drawer glass" id="drawer" aria-label="Категории">
+      <h2>Категории</h2>
+      <div class="cats">${[["all","Все"], ...cats.map(k => [k, CATS[k]])].map(([k,n]) => `<button class="cat ${k === feedFilter.chip ? "on" : ""}" data-cat="${k}"><span class="ic">${catIcon(k)}</span>${n}</button>`).join("")}</div>
+    </nav>`;
+  app.querySelector("#pull").onclick = () => openDrawer(true);
+  const fw = app.querySelector("#fwd"); if (fw) fw.onclick = () => { resumeSlide = true; viewMaster(lastMasterId); };
+  app.querySelector("#drawerBg").onclick = () => openDrawer(false);
+  app.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { feedFilter.chip = b.dataset.cat; viewMasters(); });
+  const clr = app.querySelector("#clr"); if (clr) clr.onclick = () => { feedFilter.chip = "all"; viewMasters(); };
+  app.querySelector("#q").oninput = e => { feedFilter.q = e.target.value; renderFeed(); };
+  renderFeed();
+}
+const isAd = m => m.promoted_until && new Date(m.promoted_until) > new Date();
+function tile(m, ad){
+  const prices = m.services.map(s => +s.price).filter(v => v > 0);
+  return `<button class="tile" data-master="${m.id}" aria-label="${esc(m.display_name)}">
+    <img class="cover" src="${m.avatar_url || art(m.id, m.theme || "warm")}" alt="">
+    <span class="badge pill ${ad ? "txt" : ""} on-img">${ad ? "Реклама" : smiley(m.rating, 18) + " " + scoreLabel(m.rating)}</span>
+    <div class="info on-img">
+      <div class="name">${esc(m.display_name)}</div>
+      <div class="sub">${esc(m.specialty || "Мастер")}</div>
+      <div class="r2"><span>${m.show_prices && prices.length ? "от " + money(Math.min(...prices)) : ""}</span>${ad ? smiley(m.rating, 18) : ""}</div>
+    </div></button>`;
+}
+function renderFeed(){
+  const feed = app.querySelector("#feed"); if (!feed) return;
+  const q = feedFilter.q.toLowerCase(), chip = feedFilter.chip;
+  const list = mastersCache.filter(m => {
+    const hay = [m.display_name, m.specialty, CATS[catOf(m)], ...m.services.map(s=>s.title)].join(" ").toLowerCase();
+    const inChip = chip === "all" || (chip === "for" ? (interests[catOf(m)] || 0) > 0 : catOf(m) === chip);
+    return (!q || hay.includes(q)) && inChip;
+  });
+  if (!list.length){ feed.innerHTML = `<div class="card glass muted">${mastersCache.length ? "Никого не нашлось. Попробуйте другой запрос." : "Пока нет ни одного мастера. Включите «Я мастер» в профиле, чтобы стать первым."}</div>`; return; }
+  const ads = list.filter(isAd);
+  const ads0 = ads.sort((a,b) => (interests[catOf(b)]||0) - (interests[catOf(a)]||0));
+  const top = list.filter(m => !isAd(m)).sort((a,b) => (interests[catOf(b)]||0) !== (interests[catOf(a)]||0) ? (interests[catOf(b)]||0) - (interests[catOf(a)]||0) : (b.rating ?? -99) - (a.rating ?? -99));
+  feed.innerHTML = `<div class="cols">
+    <div class="col"><div class="colhead">Реклама</div>${ads.map(m => tile(m, true)).join("") || `<div class="ad-empty">Здесь может быть ваша реклама</div>`}</div>
+    <div class="col"><div class="colhead">Лучшие</div>${top.map(m => tile(m, false)).join("") || `<div class="ad-empty">Пока пусто</div>`}</div>
+  </div>`;
+  feed.querySelectorAll("[data-master]").forEach(t => t.onclick = () => viewMaster(t.dataset.master));
+}
+
+/* ---------- Страница мастера (его собственный дизайн) ---------- */
+const imgSrc = (url, seed, theme) => url && url.startsWith("gen:") ? art(url.slice(4), theme, 480, 640) : url && url.startsWith("room:") ? roomArt(url.slice(5), theme, 540, 960) : url;
+const ICON_GRID = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>`;
+const ICON_LIST = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/></svg>`;
+
+const IC = {
+  chat:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>',
+  list:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
+  img:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
+  info:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  pin:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+  edit:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  share:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>'
+};
+
+let previewAsClient = false;
+const SLIDE_TYPES = { main:"Главный", prices:"Прайс-лист", about:"О мастере", works:"Работы", text:"Свой текст" };
+const DEFAULT_SLIDES = [{type:"main"},{type:"prices"},{type:"about"},{type:"works"}];
+const slideBg = (m, sl, i) => sl.image_url || (i === 0 ? coverOf(m) : roomArt(m.id + "-" + i + sl.type, m.theme || "warm"));
+
+async function viewMaster(id){
+  stopChat(); closeSheet();
+  const m = mastersCache.find(x => x.id === id); if (!m) return go("masters");
+  lastMasterId = m.id;
+  const preview = m.id === me.id && previewAsClient;
+  const t = themeOf(m), th = m.theme || "warm", mine = m.id === me.id && !preview;
+  if (!mine && !preview) viewsBump(catOf(m));
+  app.classList.add("bleed"); window.scrollTo(0,0);
+  try { history.replaceState(null, "", "#m-" + m.id); } catch(e){}
+  const { data: works } = await sb.from("works").select("*").eq("master_id", m.id).order("created_at", { ascending:false });
+  const since = new Date(Date.now() - 24*3600*1000).toISOString();
+  const { data: stories } = await sb.from("stories").select("*").eq("master_id", m.id).gt("created_at", since).order("created_at", { ascending:true });
+  const D = { shape:"rounded", glass:"dark", pos:"top", services:"button", alpha:26, tcolor:"white", tbg:"none", oc:"white", bf:5, to:100, ts:60, aw:50, bh:11, nf:"", ns:100, no:100, nts:60, noc:"dark", tbk:"dark", tba:40, icolor:"#ffffff", if:"", is:100, io:100, its:60, ioc:"dark", ibg:"none", ibk:"dark", iba:40, bcolor:"", btf:"", bts:100, boc:"dark", scolor:"", stf:"", sts:100, sto:100, sts2:0, soc:"dark", nkw:0, nkc:"#000000", ikw:0, ikc:"#000000", bkw:0, bkc:"#000000", skw:0, skc:"#000000", scroll:"h", ...(m.design || {}) };
+  if (D.rs == null) D.rs = m.design?.shape ? ({ sharp:0, cut:0, soft:15, rounded:35, round:100 }[m.design.shape] ?? 0) : 0; // по умолчанию углы прямые
+  if (D.wrp == null) D.wrp = { soft:8, rounded:20, round:40 }[D.wr] || 0;
+
+  let slides = (m.slides?.length ? m.slides : DEFAULT_SLIDES).filter(x => SLIDE_TYPES[x.type]);
+  if (slides[0]?.type !== "main") slides = [{type:"main"}, ...slides.filter(x => x.type !== "main")];
+  const svcMeta = s => [s.duration_min ? s.duration_min + " мин" : "", m.show_prices ? money(s.price) : ""].filter(Boolean).join(" · ");
+  const board = title => m.services.length ? `<div class="board">${title ? `<div class="bt"><span class="tx">${title}</span></div>` : ""}<div class="blist">${m.services.map(s =>
+      `<button data-book="${s.id}"><span class="tx">${esc(s.title)}</span><span class="bm tx">${svcMeta(s)}${mine ? "" : " ›"}</span></button>`).join("")}</div></div>`
+    : `<div class="empty">Услуги ещё не добавлены</div>`;
+  const slideHtml = (sl, i) => {
+    let inner = "";
+    if (sl.type === "main") inner = `
+      <div class="hhead">
+        <button data-b="ava" class="storyava ${stories?.length ? (storySeen(m.id, stories) ? "seen" : "has") : ""}" id="sava" aria-label="${stories?.length ? "Смотреть сторис" : esc(m.display_name)}"><div class="in">${m.avatar_url ? `<img src="${esc(m.avatar_url)}" alt="" style="${D.avt ? "object-fit:contain;transform:" + bgTf(D.avt) : ""}">` : esc(initials(m.display_name))}</div></button>
+        <div class="hcol"><div class="hname" data-b="name"><h1>${esc(m.display_name)}</h1></div>
+          <div class="hinfo" data-b="info"><div class="sub tx">${esc(m.specialty || "Мастер")}${m.city ? " · " + esc(m.city) : ""}</div>
+          <div class="score">${smiley(m.rating, 20)} <span class="tx">${scoreLabel(m.rating)}</span></div></div></div>
+      </div>
+      <div class="acts">
+        <button class="main" id="book" data-b="book"><span class="tx">Записаться</span></button>
+        <button class="mb on-img" data-sheet="consult" data-b="consult">${IC.chat} <span class="tx">Консультация</span></button>
+        ${D.services === "board" ? "" : `<button class="mb on-img" data-sheet="prices" data-b="svc">${IC.list} <span class="tx">${m.show_prices ? "Услуги и цены" : "Услуги"}</span></button>`}
+        ${D.services === "board" ? `<div class="on-img bwrap" data-b="svc">${board(m.show_prices ? "Услуги и цены" : "Услуги")}</div>` : ""}
+      </div>
+      ${slides.length > 1 ? `<div class="hint">Листайте →</div>` : ""}
+      <div class="note" id="note"></div>`;
+    else if (sl.type === "prices") inner = `<h2 class="st">${esc(sl.title || (m.show_prices ? "Прайс-лист" : "Услуги"))}</h2>${board("")}`;
+    else if (sl.type === "about") inner = `<h2 class="st">${esc(sl.title || "О мастере")}</h2>
+      <div class="txt">${m.bio ? esc(m.bio) : "Мастер пока ничего о себе не написал."}</div>
+      <div class="svc">${IC.pin}<div><div class="t">${esc(m.city || "Город не указан")}</div><div class="m">Точный адрес мастер пришлёт после записи</div></div></div>`;
+    else if (sl.type === "works") inner = `<h2 class="st">${esc(sl.title || "Работы")}</h2>${works?.length || mine
+      ? `<div class="gal">${(works || []).map((w, k) => `<img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}" data-wi="${k}" draggable="false">`).join("")}${mine ? `<label class="wadd"><b>+</b>Добавить<input type="file" accept="image/*" hidden></label>` : ""}</div>${mine && works?.length ? `<div class="whint">Коснитесь фото, чтобы открыть. Удерживайте, чтобы изменить или удалить</div>` : ""}`
+      : `<div class="empty">Фото работ пока нет</div>`}`;
+    else if (sl.type === "text") inner = `<h2 class="st">${esc(sl.title || "")}</h2><div class="txt">${esc(sl.body || "")}</div>
+      ${!mine ? `<button class="main" data-sheet="book">Записаться</button>` : ""}`;
+    const shareHere = sl.type === "about" || (!slides.some(x => x.type === "about") && i === slides.length - 1 && i > 0);
+    if (shareHere) inner += `<button class="mb share-btn" data-share>${IC.share} Поделиться профилем</button><div class="note share-note"></div>`;
+    let body;
+    if (sl.type === "main") body = `<div class="menu first">${inner}</div>`;
+    else { // заголовок слайда стоит на месте, прокручивается только содержимое под ним
+      const cut = inner.indexOf("</h2>") + 5;
+      body = `<div class="menu"><div class="panel on-img scroll">${inner.slice(0, cut)}<div class="pbody">${inner.slice(cut)}</div></div></div>`; }
+    const bt = (D.bgt || {})[i];
+    return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bg" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
+  };
+  app.innerHTML = `
+    <div class="mp" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
+      <div class="slides" id="slides" tabindex="0">${slides.map(slideHtml).join("")}</div>
+      <div class="topbar"><div class="lft"><button class="round on-img" id="back" aria-label="Назад">←</button></div>${mine ? `<button class="editpill" id="edit">${IC.edit} Настроить дизайн</button>` : preview ? `<button class="editpill" id="exitpv">✕ Выйти из просмотра</button>` : ""}</div>
+      ${slides.length > 1 ? `<div class="dots on-img">${slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
+    </div>`;
+  if (D.layout) applyLayout(app.querySelector(".menu.first"), D.layout);
+  // жест, начатый внутри прокручиваемого списка, до отрыва пальца остаётся в этом списке
+  // в списке: вверх-вниз — прокрутка списка (до отрыва пальца), вбок — листание слайдов. Направление браузер фиксирует в начале жеста
+
+  updK(app.querySelector(".mp"), D, t);
+  const track = app.querySelector("#slides"), dots = [...app.querySelectorAll(".dots i")];
+  const page = app.querySelector(".mp");
+  const curIdx = () => Math.round(track.scrollLeft / track.clientWidth);
+  track.addEventListener("scroll", () => { const i = curIdx(); lastSlide[m.id] = i; dots.forEach((d, k) => d.classList.toggle("on", k === i)); }, { passive:true });
+  /* фото работ: касание — на весь экран (клиенту и мастеру), удержание — меню мастера */
+  const gal = app.querySelector(".gal");
+  if (gal) {
+    const reload = () => { lastSlide[m.id] = curIdx(); resumeSlide = true; viewMaster(m.id); };
+    const busy = () => ["bgedit","arrange","pick"].some(c => page.classList.contains(c));
+    const use = { targets: photoTargets(m), useAs: (k, src) => useWorkAs(m, k, src) };
+    const open = k => workViewer(works, k, th, mine ? { menu: (w, closeV) => workMenu(w, th, { ...use, reload: () => { closeV(); reload(); } }) } : {});
+    bindPress(gal, "img[data-wi]", el => { if (!busy()) open(+el.dataset.wi); },
+      mine ? el => { if (!busy()) workMenu(works[+el.dataset.wi], th, { ...use, reload, open: () => open(+el.dataset.wi) }); } : null);
+    const add = gal.querySelector(".wadd input");
+    if (add) add.onchange = async e => { const f = e.target.files[0]; if (!f) return; const lb = add.parentElement; lb.classList.add("busy");
+      try { const url = await upload(f, "work"); const { error } = await sb.from("works").insert({ master_id: me.id, image_url: url }); if (error) throw error; reload(); }
+      catch(x){ lb.classList.remove("busy"); alert(x.message || x); } };
+  }
+  if (resumeSlide && lastSlide[m.id]) { track.scrollLeft = lastSlide[m.id] * track.clientWidth; } resumeSlide = false;
+  track.addEventListener("keydown", e => {
+    const d = { ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1 }[e.key]; if (!d) return;
+    e.preventDefault(); track.scrollBy({ left: d * track.clientWidth, behavior:"smooth" });
+  });
+  /* листать можно и вбок, и вверх-вниз: вертикальный свайп тоже переключает слайд */
+  /* вертикальный переход между слайдами идёт за пальцем: текущий слайд уезжает вверх, следующий выезжает снизу.
+     Отпустили раньше ~1/5 экрана и медленно — всё плавно возвращается. */
+  let vs = null;
+  const VEASE = "cubic-bezier(.22,.8,.24,1)", VDUR = 420;
+  const vclean = () => { if (vs && vs.clone) vs.clone.remove(); };
+  track.addEventListener("touchstart", e => {
+    vclean();
+    if (page.classList.contains("bgedit") || page.classList.contains("arrange") || page.classList.contains("pick")) { vs = null; return; }
+    const t = e.touches[0];
+    vs = { x: t.clientX, y: t.clientY, t0: performance.now(), sc: e.target.closest(".panel, .acts, .gal"), dir: null, i: curIdx(), clone: null, j: null, dy: 0 };
+  }, { passive:true });
+  track.addEventListener("touchmove", e => {
+    if (!vs || vs.sc) return;
+    const t = e.touches[0], dx = t.clientX - vs.x, dy = t.clientY - vs.y;
+    if (!vs.dir){ if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.2) vs.dir = "v"; else if (Math.abs(dx) > 10) { vs = null; return; } else return; }
+    const sl = page.querySelectorAll(".slide"), n = sl.length, H = track.clientHeight, j = vs.i + (dy < 0 ? 1 : -1);
+    vs.dy = dy; const cur = sl[vs.i];
+    if (j < 0 || j >= n){ cur.style.transition = "none"; cur.style.transform = `translateY(${dy * .25}px)`; if (vs.clone){ vs.clone.remove(); vs.clone = null; } vs.j = null; return; }
+    if (vs.j !== j){
+      if (vs.clone) vs.clone.remove();
+      const r = track.getBoundingClientRect(), c = sl[j].cloneNode(true); c.classList.add("vghost");
+      Object.assign(c.style, { position:"fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", zIndex: 3, transition: "none" });
+      page.appendChild(c); vs.clone = c; vs.j = j;
+    }
+    cur.style.transition = "none"; cur.style.transform = `translateY(${dy}px)`;
+    vs.clone.style.transform = `translateY(${dy < 0 ? H + dy : -H + dy}px)`;
+  }, { passive:true });
+  track.addEventListener("touchend", () => {
+    if (!vs || vs.dir !== "v") { vs = null; return; }
+    const v = vs; vs = null;
+    const sl = page.querySelectorAll(".slide"), cur = sl[v.i], H = track.clientHeight, speed = Math.abs(v.dy) / Math.max(1, performance.now() - v.t0);
+    const go2 = v.j != null && (Math.abs(v.dy) > H * .18 || speed > .5);
+    const tr2 = `transform ${VDUR}ms ${VEASE}`;
+    cur.style.transition = tr2; if (v.clone) v.clone.style.transition = tr2;
+    requestAnimationFrame(() => {
+      if (go2){ cur.style.transform = `translateY(${v.dy < 0 ? -H : H}px)`; v.clone.style.transform = "translateY(0)"; }
+      else { cur.style.transform = ""; if (v.clone) v.clone.style.transform = `translateY(${v.dy < 0 ? H : -H}px)`; }
+    });
+    setTimeout(() => {
+      if (go2){ track.style.scrollBehavior = "auto"; track.scrollLeft = v.j * track.clientWidth; track.style.scrollBehavior = ""; }
+      cur.style.transition = "none"; cur.style.transform = "";
+      requestAnimationFrame(() => { if (v.clone) v.clone.remove(); cur.style.transition = ""; });
+    }, VDUR + 20);
+  }, { passive:true });
+  const svcList = () => m.services.length ? m.services.map(s => `
+    <div class="svc"><div style="flex:1;min-width:0"><div class="t">${esc(s.title)}</div><div class="m">${svcMeta(s)}</div></div>
+    ${!mine ? `<button class="btn sm" data-book="${s.id}">Записаться</button>` : ""}</div>`).join("") : `<div class="empty">Услуги ещё не добавлены</div>`;
+  const pvNote = () => { const n = app.querySelector("#note"); if (n) n.textContent = "Это просмотр от имени клиента: здесь клиент запишется или задаст вопрос."; closeSheet(); };
+  const bindBook = el => el.querySelectorAll("[data-book]").forEach(b => b.onclick = () => { if (mine) return; if (preview) return pvNote(); closeSheet(); viewBook(m, m.services.find(s => String(s.id) === b.dataset.book)); });
+  const sheets = {
+    prices: () => openSheet(m.show_prices ? "Услуги и цены" : "Услуги", svcList(), bindBook),
+    book:   () => openSheet("Выберите услугу", svcList(), bindBook),
+    consult: () => preview ? pvNote() : mine ? openSheet("Консультация", `<p class="empty">Здесь клиенты задают вам вопросы до записи.</p>`) : openSheet("Консультация", `
+        <p style="margin-top:0;opacity:.85">Задайте вопрос до записи. Мастер ответит в разделе «Заказы».</p>
+        <textarea id="cq" placeholder="Например: подойдёт ли массаж при болях в спине?"></textarea>
+        <button class="btn" id="csend" style="margin-top:10px;background:var(--t-accent);color:var(--t-on)">Отправить вопрос</button>
+        <div class="note" id="cerr"></div>`, el => {
+          el.querySelector("#csend").onclick = async () => {
+            const q = el.querySelector("#cq").value.trim();
+            if (!q) return el.querySelector("#cerr").textContent = "Напишите вопрос";
+            const { data: o, error } = await sb.from("orders").insert({ client_id: me.id, master_id: m.id, service_id: null, note: "Консультация" }).select().single();
+            if (error) return showErr(el.querySelector("#cerr"), error);
+            await sb.from("messages").insert({ order_id: o.id, sender_id: me.id, body: q });
+            closeSheet(); viewOrder(o.id);
+          };
+        }),
+  };
+  app.querySelectorAll("[data-sheet]").forEach(b => b.onclick = () => sheets[b.dataset.sheet]());
+  bindBook(app);
+  app.querySelector("#sava").onclick = () => {
+    if (!stories?.length) return mine ? go("profile") : null;
+    openStories(m, stories, () => { app.querySelector("#sava").className = "storyava seen"; }, mine ? null : sheets.book);
+  };
+  const bk = app.querySelector("#book"); if (bk) bk.onclick = mine ? () => { const n = app.querySelector("#note"); if (n) n.textContent = "Так кнопку «Записаться» видят клиенты."; } : preview ? pvNote : sheets.book;
+  const ed = app.querySelector("#edit"); if (ed) ed.onclick = () => designSheet(m, D, slides);
+  const ex = app.querySelector("#exitpv"); if (ex) ex.onclick = () => { previewAsClient = false; viewMaster(m.id); };
+  app.querySelector("#back").onclick = () => { try { history.replaceState(null, "", location.pathname); } catch(e){} go("masters"); };
+  app.querySelectorAll("[data-share]").forEach(btn => btn.onclick = async () => {
+    const link = location.origin + location.pathname + "#m-" + m.id, note = btn.nextElementSibling;
+    try { await navigator.clipboard.writeText(link); note.textContent = "Ссылка на профиль скопирована. Отправьте её в любой мессенджер."; }
+    catch(e){ note.textContent = link; }
+  });
+}
+
+/* скругление: 0 — острые углы, 100 — круг (кнопки становятся «таблетками», фото — овалом) */
+const radVars = D => { const r = D.rs ?? 0, w = D.wrp ?? 0, full = r >= 100;
+  // 0 — прямые углы (по умолчанию), 35% — прежние «скруглённые», дальше плавно к кругу
+  const f = (base, top) => full ? "999px" : (r <= 35 ? r / 35 * base : base + (r - 35) / 65 * (top - base)).toFixed(1) + "px";
+  const box = full ? "26px" : (r <= 35 ? r / 35 * 18 : 18 + (r - 35) / 65 * 8).toFixed(1) + "px";
+  return `--r-btn:${f(16, 30)};--r-main:${f(18, 30)};--r-panel:${full ? "60px" : f(28, 60)};--r-round:${Math.min(50, r / 35 * 50).toFixed(1)}%;--r-box:${box};--r-w:${w / 2}%;`; };
+/* настройка дизайна кабинета: меняется сразу, видно на фоне */
+const DESIGN_OPTS = {
+  shape: [["sharp","Острые","0"],["cut","Скошенные","0"],["soft","Мягкие","4px"],["rounded","Скруглённые","8px"],["round","Круглые","999px"]],
+  glass: [["dark","Тёмное стекло"],["light","Светлое стекло"],["tint","В цвет темы"]],
+  pos:   [["top","Вверху"],["center","По центру"],["bottom","Внизу"]],
+  services: [["button","Кнопкой"],["board","Табло на главном"]],
+  tcolor: [["white","Белый","#ffffff"],["dark","Чёрный","#1d1a18"],["cream","Кремовый","#f3e2c7"],["accent","Цвет темы","var(--t-accent)"],["pick","Выбрать…","conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"]],
+  tbg: [["none","Без подложки"],["glass","С подложкой"]],
+  oc: [["white","Белая","#ffffff"],["dark","Чёрная","#1d1a18"],["cream","Кремовая","#f3e2c7"],["accent","Цвет темы","var(--t-accent)"],["none","Без окантовки","transparent"],["pick","Выбрать…","conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"]],
+};
+/* редактор дизайна: кабинет остаётся на экране, снизу — вкладки и палитра, всё меняется сразу */
+const PAL = ["#ffffff","#f3e2c7","#ffd6a5","#ffadad","#ff6b6b","#e63946","#ff9f1c","#ffd60a","#b5e48c","#52b788","#2d6a4f","#90e0ef","#00b4d8","#0077b6","#3a0ca3","#7209b7","#cdb4db","#f72585","#8d6e63","#6d4c41","#9e9e9e","#495057","#1d1a18","#000000"];
+const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, "0"); return "#" + f(0) + f(8) + f(4); };
+const D_TABS = [["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"]];
+let dTab = null, nSub = "color", tEl = null;
+const NAME_FONTS = [["","Обычный","system-ui,sans-serif"],["Montserrat","Montserrat","Montserrat,sans-serif"],["Playfair","Playfair","'Playfair Display',Georgia,serif"],["Lora","Lora","Lora,Georgia,serif"],["Comfortaa","Comfortaa","Comfortaa,sans-serif"],["Oswald","Oswald","Oswald,sans-serif"],["Philosopher","Philosopher","Philosopher,sans-serif"],["Rubik","Rubik","Rubik,sans-serif"],["Caveat","Caveat","Caveat,cursive"],["Marck","Marck Script","'Marck Script',cursive"]];
+const nameFont = k => (NAME_FONTS.find(f => f[0] === k) || NAME_FONTS[0])[2];
+function designSheet(m, D, slides){
+  closeSheet(); document.querySelectorAll(".dpanel").forEach(x => x.remove());
+  let hasWorks = false, worksList = [];
+  sb.from("works").select("*").eq("master_id", m.id).order("created_at", { ascending:false }).then(({ data }) => {
+    worksList = data || []; if (worksList.length && !hasWorks) { hasWorks = true; if (dTab === "photos") draw(); } });
+  const page = app.querySelector(".mp");
+  const ed = app.querySelector("#edit"); if (ed) ed.hidden = true;
+  dTab = null;
+  const toHex = v => typeof v === "string" && v[0] === "#" ? v : ({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7" }[v] || "#ffffff");
+  const setColor = (key, hex) => {
+    D[key] = hex;
+    if (key === "tcolor"){ page.dataset.tcolor = "custom"; page.style.setProperty("--tc", hex); page.style.setProperty("--nc", hex); }
+    else if (key === "icolor"){ page.style.setProperty("--ic", hex); }
+    else if (key === "bcolor"){ page.dataset.btc = "custom"; page.style.setProperty("--btc", hex); }
+    else if (key === "scolor"){ page.dataset.stc = "custom"; page.style.setProperty("--stc", hex); }
+    else { page.dataset.oc = "custom"; page.style.setProperty("--oc", hex); }
+    updK(page, D, themeOf(m));
+  };
+  const curColorKey = () => dTab === "text" ? ({ name:"tcolor", info:"icolor", btn:"bcolor", slide:"scolor" })[tEl] : dTab;
+  const chips = (key, items, sel, fmt) => `<div class="ch">${items.map(it => `<button data-k="${key}" data-v="${it[0]}" class="${sel === it[0] ? "on" : ""}">${fmt ? fmt(it) : ""}${it[1]}</button>`).join("")}</div>`;
+  const pal = key => `<div class="sws">${PAL.map(c => `<button style="background:${c}" data-c="${c}" class="${toHex(D[key]) === c ? "on" : ""}" aria-label="${c}"></button>`).join("")}</div>
+    <input type="range" class="hue" min="0" max="360" value="30" aria-label="Оттенок">
+    <input type="range" class="lig" min="10" max="95" value="60" aria-label="Яркость">`;
+  const body = () => {
+    switch (dTab){
+      case "photos": return `<div class="phl">${[
+          ["avatar", "Аватарка", m.avatar_url || art(m.id, m.theme || "warm", 160, 160), true],
+          ...slides.map((sl, i) => ["bg" + i, "Фон: " + (i === 0 ? "главный экран" : (sl.title || SLIDE_TYPES[sl.type]).toLowerCase()), slideBg(m, sl, i), false])
+        ].map(([k, n, src, round]) => `<label class="phrow"><img src="${src}" alt="" style="${round ? "border-radius:50%" : ""}"><span>${esc(n)}</span>${k === "avatar" ? (m.avatar_url ? `<b class="adj" data-adj>Настроить</b>` : "") : `<b class="adj" data-adjbg="${k.slice(2)}">Настроить</b>`}${hasWorks ? `<b class="adj" data-fromw="${k}">Из работ</b>` : ""}<b>Выбрать</b><input type="file" accept="image/*" data-ph="${k}" hidden></label>`).join("")}</div>`;
+      case "text": {
+        const E = {
+          name: { n:"Имя", color:"tcolor", font:"nf", size:"ns", op:"no", out:"nts", oc:"noc", kw:"nkw", kc:"nkc", bg:"tbg", bk:"tbk", ba:"tba", sample: m.display_name.split(" ")[0] },
+          info: { n:"Описание", color:"icolor", font:"if", size:"is", op:"io", out:"its", oc:"ioc", kw:"ikw", kc:"ikc", bg:"ibg", bk:"ibk", ba:"iba", sample: (m.specialty || "Массаж").split(" ")[0] },
+          btn:  { n:"Кнопки", color:"bcolor", font:"btf", size:"bts", op:"to", out:"ts", oc:"boc", kw:"bkw", kc:"bkc", sample:"Записаться" },
+          slide:{ n:"Тексты слайдов", color:"scolor", font:"stf", size:"sts", op:"sto", out:"sts2", oc:"soc", kw:"skw", kc:"skc", sample:"Прайс" },
+        };
+        const tr0 = page.querySelector("#slides"), nS = page.querySelectorAll(".slide").length, ci = tr0 ? Math.round(tr0.scrollLeft / tr0.clientWidth) : 0;
+        const nav = nS > 1 ? `<div class="slnav"><button id="tprev" aria-label="Предыдущий слайд" ${ci === 0 ? "disabled" : ""}>‹</button><span id="tlab">Слайд ${ci + 1} из ${nS}. Листайте, чтобы править текст на других слайдах</span><button id="tnext" aria-label="Следующий слайд" ${ci === nS - 1 ? "disabled" : ""}>›</button></div>` : "";
+        if (!tEl) return nav + `<div class="pickhint">Нажмите на экране на текст, который хотите изменить: имя, описание или кнопку. Чтобы изменить текст на других слайдах, пролистайте до них и нажмите на рамку.</div>`;
+        const K = E[tEl];
+        const els = `<div class="selinfo">Выбрано: <b>${K.n}</b>. Чтобы изменить другой текст, нажмите на него на экране.</div>`;
+        const subs = [["color","Цвет"],["font","Шрифт"],["nsize","Размер"],["nop","Прозрачность"],["nkont","Контур"],["nout","Тень"], ...(K.bg ? [["nbg","Подложка"]] : [])];
+        if (!subs.some(x => x[0] === nSub)) nSub = "color";
+        const tabs = `<div class="ch subs">${subs.map(([k,n]) => `<button data-nsub="${k}" class="${nSub === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+        let inner = "";
+        if (nSub === "color") inner = pal(K.color);
+        if (nSub === "font") inner = `<div class="fonts">${NAME_FONTS.map(([k,n,ff]) => `<button data-nf="${k}" data-fk="${K.font}" class="${(D[K.font] || "") === k ? "on" : ""}" style="font-family:${ff}">${esc(n === "Обычный" ? "Обычный" : K.sample)}<small>${n}</small></button>`).join("")}</div>`;
+        if (nSub === "nsize") inner = `<label class="sl">Размер<input type="range" data-nr="${K.size}" min="60" max="170" value="${D[K.size]}"></label>`;
+        if (nSub === "nop") inner = `<label class="sl">Буквы: прозрачные ↔ полный цвет (влево до упора — остаётся только контур, сквозь буквы видно фон)<input type="range" data-nr="${K.op}" min="0" max="100" value="${D[K.op]}"></label>`;
+        if (nSub === "nkont") inner = `<label class="sl">Контур: 0 — нет, дальше от тонкой линии до 100% — буквы целиком цвета контура<input type="range" data-kw="${K.kw}" min="0" max="100" step="1" value="${D[K.kw]}"></label>
+          <div class="sws">${["#ffffff","#000000","#1d1a18","#f3e2c7","#ffd60a","#ff9f1c","#e63946","#f72585","#7209b7","#0077b6","#00b4d8","#52b788","#8d6e63"].map(c => `<button style="background:${c}" data-kc="${K.kc}" data-cv="${c}" class="${D[K.kc] === c ? "on" : ""}" aria-label="${c}"></button>`).join("")}</div>`;
+        if (nSub === "nout") inner = `<label class="sl">Тень букв: слабее ↔ сильнее<input type="range" data-nr="${K.out}" min="0" max="100" value="${D[K.out]}"></label>` + chips(K.oc, [["dark","Тёмная тень"],["light","Светлая тень"]], D[K.oc]);
+        if (nSub === "nbg") inner = chips(K.bg, [["none","Без подложки"],["glass","Стекло"]], D[K.bg]) +
+          (D[K.bg] === "glass" ? chips(K.bk, [["dark","Тёмное"],["light","Светлое"],["tint","В цвет темы"]], D[K.bk]) +
+            `<label class="sl">Стекло: прозрачнее ↔ плотнее (влево до упора — полностью прозрачное)<input type="range" data-nr="${K.ba}" min="0" max="90" value="${D[K.ba]}"></label>` : "");
+        return nav + els + tabs + inner;
+      }
+      case "oc": return pal("oc") + chips("oc", [["none","Без окантовки"]], D.oc);
+      case "size": return `<label class="sl">Ширина кнопок<input type="range" data-sz="aw" min="35" max="100" value="${D.aw}"></label>
+        <label class="sl">Высота кнопок<input type="range" data-sz="bh" min="6" max="22" value="${D.bh}"></label>`;
+      case "opacity": return [["bf","Заливка кнопок: прозрачнее ↔ плотнее",0,60]]
+        .map(([k, n, mn, mx]) => `<label class="sl">${n}<input type="range" data-op="${k}" min="${mn}" max="${mx}" value="${D[k]}"></label>`).join("");
+      case "shape": return [["rs","Кнопки и рамки"],["wrp","Фото работ"]].map(([k, n]) =>
+          `<label class="sl"><span>${n}: <b data-radv="${k}">${D[k]}%</b></span><span class="radlbl"><i>острые</i><i>круг</i></span><input type="range" data-rad="${k}" min="0" max="100" value="${D[k]}"></label>`).join("");
+      case "theme": return chips("theme", Object.entries(THEMES).map(([k,t]) => [k, t.name, t.accent]), m.theme || "warm", it => `<span class="sw" style="background:${it[2]}"></span>`);
+      case "layout": return `<div class="sl">Перетаскивайте пальцем аватарку, имя и кнопки на главном экране — куда удобно.</div>
+        <div class="ch"><button id="lreset">Вернуть как было</button></div>`;
+      case "menu": return `<div class="sub2">Рамки на остальных слайдах (показываю второй слайд)</div>` + chips("glass", [["dark","Тёмное стекло"],["light","Светлое стекло"],["tint","В цвет темы"]], D.glass) +
+        `<label class="sl">Стекло рамок: прозрачнее ↔ плотнее (влево до упора — полностью прозрачное)<input type="range" id="galpha" min="0" max="70" value="${D.alpha}"></label>` +
+        `<div class="sub2">Где рамка</div>` + chips("pos", [["top","Вверху"],["center","По центру"],["bottom","Внизу"]], D.pos) +
+        `<div class="sub2">Услуги на главном</div>` + chips("services", [["button","Кнопкой"],["board","Табло"]], D.services);
+    }
+  };
+  /* подгонка фона: панель прячется, страница как у клиента, сверху — маленькая полоска с «Отмена» и «Готово» */
+  const bgAdjust = (i, prev) => {
+    const tr = page.querySelector("#slides"); tr.scrollTo({ left: i * tr.clientWidth });
+    const before = { url: prev ? prev.url : (i === 0 ? m.cover_url : slides[i].image_url), t: prev ? prev.t : (D.bgt || {})[i], cur: (D.bgt || {})[i] };
+    dp.hidden = true; bgEdit(page, true, D);
+    const bar = document.createElement("div"); bar.className = "adjbar";
+    bar.innerHTML = `<div class="ah">Двигайте и увеличивайте фото пальцами</div>
+      <div class="ab"><button data-b="rot">↻ 90°</button><button data-b="flip">⇋</button><button data-b="cancel">Отмена</button><button data-b="ok" class="ok">Готово</button></div>`;
+    page.appendChild(bar);
+    const bgEl = page.querySelectorAll(".slide .bg")[i];
+    const keep = () => { if (Math.abs(tr.scrollLeft - i * tr.clientWidth) > 2) tr.scrollLeft = i * tr.clientWidth; };
+    tr.addEventListener("scroll", keep);
+    bar.querySelector('[data-b="rot"]').onclick = () => page._bgTurn(90, false);
+    bar.querySelector('[data-b="flip"]').onclick = () => page._bgTurn(0, true);
+    const finish = () => { tr.removeEventListener("scroll", keep); bar.remove(); bgEdit(page, false, D); dp.hidden = false; draw(); };
+    bar.querySelector('[data-b="ok"]').onclick = finish;
+    bar.querySelector('[data-b="cancel"]').onclick = () => {
+      if (prev){ if (i === 0) m.cover_url = before.url; else { slides[i] = { ...slides[i], image_url: before.url }; m.slides = slides; }
+        bgEl.style.backgroundImage = `url('${slideBg(m, slides[i], i)}')`; }
+      const back = prev ? before.t : before.cur;
+      D.bgt = D.bgt || {}; if (back) D.bgt[i] = back; else delete D.bgt[i];
+      bgEl.style.transform = back ? bgTf(back) : "";
+      finish();
+    };
+  };
+  const dp = document.createElement("div"); dp.className = "dpanel";
+  page.appendChild(dp);
+  const draw = () => {
+    const head = dTab ? `<div class="dhead"><button class="dback" data-tab="">‹ Все настройки</button><b>${D_TABS.find(x => x[0] === dTab)[1]}</b></div>`
+      : `<div class="dhead"><b>Что настроить?</b></div>`;
+    dp.innerHTML = `<button class="dx" id="dclose" aria-label="Закрыть">✕</button>${head}
+      <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
+      <div class="dact"><button class="btn" id="dsave">Сохранить</button><button class="btn ghost2" id="dview">Как клиент</button><button class="btn ghost2" id="dmore">Слайды</button></div>
+      <div class="note" id="dnote"></div>`;
+    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
+    dp.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setColor(curColorKey(), b.dataset.c); dp.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); dp.querySelectorAll('[data-k="oc"]').forEach(x => x.classList.remove("on")); });
+    const hue = dp.querySelector(".hue"), lig = dp.querySelector(".lig");
+    if (hue){
+      const upd = () => { lig.style.background = `linear-gradient(90deg,#000,hsl(${hue.value} 80% 50%),#fff)`; setColor(curColorKey(), hslHex(+hue.value, 80, +lig.value)); dp.querySelectorAll("[data-c]").forEach(x => x.classList.remove("on")); };
+      hue.oninput = lig.oninput = upd;
+      lig.style.background = `linear-gradient(90deg,#000,hsl(30 80% 50%),#fff)`;
+    }
+    dp.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+      const k = b.dataset.k, v = b.dataset.v;
+      dp.querySelectorAll(`[data-k="${k}"]`).forEach(x => x.classList.toggle("on", x === b));
+      if (k === "theme"){
+        m.theme = v; const t = themeOf(m);
+        page.style.setProperty("--t-accent", t.accent); page.style.setProperty("--t-on", t.on);
+        page.querySelectorAll(".slide .bg").forEach((bg, i) => bg.style.backgroundImage = `url('${slideBg(m, slides[i], i)}')`);
+      } else if (k === "services"){
+        D.services = v; D.layout = null; m.design = { ...D }; viewMaster(m.id).then(() => designSheet(m, { ...D }, slides));
+      } else if (k === "oc" && v === "none"){ D.oc = "none"; page.dataset.oc = "none"; page.style.removeProperty("--oc"); dp.querySelectorAll("[data-c]").forEach(x => x.classList.remove("on")); }
+      else { D[k] = v; page.dataset[k] = v; if (k === "tbg" || k === "ibg") draw(); }
+      if (k === "boc" || k === "soc") page.dataset[k] = v;
+    });
+    const adj = dp.querySelector("[data-adj]"); if (adj) adj.onclick = e => { e.preventDefault(); e.stopPropagation(); avatarCrop(m, D, () => draw(), { url: m.avatar_url, avt: D.avt }); };
+    const setPh = (k, url, row) => {
+      const note = dp.querySelector("#dnote"), inp = row.querySelector("input");
+        if (k === "avatar"){ const prev = { url: m.avatar_url, avt: D.avt }; m.avatar_url = url; D.avt = null; const box = page.querySelector("#sava .in"); if (box) box.innerHTML = `<img src="${url}" alt="">`; avatarCrop(m, D, () => draw(), prev); }
+        else { const i = +k.slice(2); const prev = { url: i === 0 ? m.cover_url : slides[i].image_url, t: (D.bgt || {})[i] };
+          if (D.bgt) delete D.bgt[i]; page.querySelectorAll(".slide .bg")[i].style.transform = "";
+          if (i === 0) m.cover_url = url; else { slides[i] = { ...slides[i], image_url: url }; m.slides = slides; }
+          const bg = page.querySelectorAll(".slide .bg")[i]; if (bg) bg.style.backgroundImage = `url('${url}')`;
+          inp.closest(".phrow").querySelector("img").src = url; return bgAdjust(i, prev); }
+        inp.closest(".phrow").querySelector("img").src = url; note.textContent = "Фото поставлено. Не забудьте «Сохранить».";
+    };
+    dp.querySelectorAll("[data-ph]").forEach(inp => inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return; const note = dp.querySelector("#dnote"); note.textContent = "Загружаю фото…";
+      try { const url = await upload(f, inp.dataset.ph); setPh(inp.dataset.ph, url, inp.closest(".phrow")); }
+      catch(e){ showErr(note, e); }
+    });
+    dp.querySelectorAll("[data-fromw]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation();
+      pickWork(worksList, m.theme, src => setPh(b.dataset.fromw, src, b.closest(".phrow"))); });
+    arrange(page, dTab === "layout", D);
+    { const tr = page.querySelector("#slides"), n = page.querySelectorAll(".slide").length;
+      if (tr && n > 1 && dTab !== "text") tr.scrollTo({ left: (dTab === "menu") ? tr.clientWidth : (dTab ? 0 : tr.scrollLeft), behavior:"smooth" }); }
+    bgEdit(page, false, D);
+    dp.querySelectorAll("[data-adjbg]").forEach(btn => btn.onclick = e => { e.preventDefault(); e.stopPropagation(); bgAdjust(+btn.dataset.adjbg, null); });
+    dp.querySelectorAll("[data-nsub]").forEach(b => b.onclick = () => { nSub = b.dataset.nsub; draw(); });
+    pickMode(page, dTab === "text", tEl, el => { tEl = el; draw(); });
+    { const tr = page.querySelector("#slides"), tp = dp.querySelector("#tprev"), tn = dp.querySelector("#tnext");
+      if (tp && tr){
+        const go2 = d => { const n = page.querySelectorAll(".slide").length; const base = tr._ti != null && Math.abs(tr._ti * tr.clientWidth - tr.scrollLeft) < tr.clientWidth ? tr._ti : Math.round(tr.scrollLeft / tr.clientWidth); tr._ti = Math.max(0, Math.min(n - 1, base + d)); tr.scrollTo({ left: tr._ti * tr.clientWidth, behavior:"smooth" }); };
+        tp.onclick = () => go2(-1); tn.onclick = () => go2(1);
+        if (!tr._tlab){ tr._tlab = true; tr.addEventListener("scroll", () => { const lab = document.getElementById("tlab"); if (!lab) return;
+          const n = page.querySelectorAll(".slide").length, i = Math.round(tr.scrollLeft / tr.clientWidth);
+          lab.textContent = `Слайд ${i + 1} из ${n}. Листайте, чтобы править текст на других слайдах`;
+          const a = document.getElementById("tprev"), b = document.getElementById("tnext"); if (a) a.disabled = i === 0; if (b) b.disabled = i === n - 1; }, { passive:true }); }
+      } }
+    dp.querySelectorAll("[data-nf]").forEach(b => b.onclick = () => { const fk = b.dataset.fk; D[fk] = b.dataset.nf; page.style.setProperty("--" + fk, nameFont(D[fk])); dp.querySelectorAll("[data-nf]").forEach(x => x.classList.toggle("on", x === b)); });
+    const setK = (k, v) => { D[k] = v; const b = k.slice(0, 1); page.style.setProperty(`--${b}kp`, v / 100); page.style.setProperty(`--${b}kon`, v > 0 ? 1 : 0); updK(page, D, themeOf(m)); };
+    dp.querySelectorAll("[data-kw]").forEach(r => r.oninput = () => setK(r.dataset.kw, +r.value));
+    dp.querySelectorAll("[data-kc]").forEach(b => b.onclick = () => { const k = b.dataset.kc; D[k] = b.dataset.cv; page.style.setProperty("--" + k, D[k]);
+      dp.querySelectorAll(`[data-kc="${k}"]`).forEach(x => x.classList.toggle("on", x === b));
+      updK(page, D, themeOf(m));
+      const kw = k.replace(/c$/, "w"); if (!D[kw]) { setK(kw, 25); const r = dp.querySelector(`[data-kw="${kw}"]`); if (r) r.value = 25; } });
+    dp.querySelectorAll("[data-nr]").forEach(r => r.oninput = () => { const k = r.dataset.nr; D[k] = +r.value; page.style.setProperty("--" + k, D[k] / 100); updK(page, D, themeOf(m)); if (k === "tba") page.style.setProperty("--tbb", (D.tba * .2) + "px"); if (k === "iba") page.style.setProperty("--ibb", (D.iba * .2) + "px"); });
+    dp.querySelectorAll("[data-sz]").forEach(r => r.oninput = () => {
+      const k = r.dataset.sz; D[k] = +r.value;
+      if (k === "aw"){ page.style.setProperty("--aw", D.aw);
+        if (D.layout) ["book","consult","svc"].forEach(b => { if (D.layout[b]){ D.layout[b].w = D.aw - 8; const el = page.querySelector(`.menu.first [data-b="${b}"]`); if (el) el.style.width = (D.aw - 8) + "%"; } }); }
+      else page.style.setProperty("--bh", D.bh + "px");
+    });
+    dp.querySelectorAll("[data-rad]").forEach(r => r.oninput = () => { const k = r.dataset.rad; D[k] = +r.value;
+      if (k === "rs") { D.shape = "custom"; page.dataset.shape = "custom"; }
+      radVars(D).split(";").filter(Boolean).forEach(x => { const i = x.indexOf(":"); page.style.setProperty(x.slice(0, i), x.slice(i + 1)); });
+      dp.querySelector(`[data-radv="${k}"]`).textContent = D[k] + "%";
+      if (k === "wrp" && !r._jumped) { r._jumped = true; const wi = slides.findIndex(x => x.type === "works"), tr = page.querySelector("#slides");
+        if (wi > 0 && tr) tr.scrollTo({ left: wi * tr.clientWidth, behavior:"smooth" }); } });
+    dp.querySelectorAll("[data-op]").forEach(r => r.oninput = () => { const k = r.dataset.op; D[k] = +r.value; page.style.setProperty("--" + k, D[k] / 100); updK(page, D, themeOf(m)); });
+    const ga = dp.querySelector("#galpha"); if (ga) ga.oninput = e => { D.alpha = +e.target.value; page.style.setProperty("--ga", D.alpha / 100); page.style.setProperty("--gb", (D.alpha * .3) + "px"); };
+    const close = () => { arrange(page, false, D); bgEdit(page, false, D); pickMode(page, false); dp.remove(); const e2 = app.querySelector("#edit"); if (e2) e2.hidden = false; };
+    dp.querySelector("#dclose").onclick = close;
+    dp.querySelector("#dmore").onclick = () => go("profile");
+    dp.querySelector("#dview").onclick = () => { m.design = { ...D }; previewAsClient = true; viewMaster(m.id); };
+    dp.querySelector("#dsave").onclick = async () => {
+      m.design = { ...D };
+      const { error } = await sb.from("profiles").update({ design: m.design, theme: m.theme, avatar_url: m.avatar_url || null, cover_url: m.cover_url || null, slides }).eq("id", me.id);
+      if (error) return showErr(dp.querySelector("#dnote"), error);
+      close(); const n = app.querySelector("#note"); if (n) n.textContent = "Дизайн сохранён";
+    };
+  };
+  draw();
+}
+
+/* свободная расстановка блоков главного экрана: координаты в % от экрана */
+function applyLayout(menu, L){
+  if (!menu || !L) return; menu.classList.add("free");
+  if (L.name && !L.info) L.info = { x: L.name.x, y: L.name.y + 11, w: L.name.w };
+  menu.querySelectorAll("[data-b]").forEach(el => { const p = L[el.dataset.b]; if (!p) return;
+    el.style.left = p.x + "%"; el.style.top = p.y + "%"; el.style.width = p.w + "%"; });
+}
+function arrange(page, on, D){
+  const menu = page.querySelector(".menu.first"), track = page.querySelector("#slides"); if (!menu) return;
+  page.classList.toggle("arrange", on);
+  if (track) { if (on) track.scrollTo({ left: 0 }); track.style.overflowX = on ? "hidden" : ""; }
+  if (!on) return;
+  if (!D.layout){
+    const M = menu.getBoundingClientRect(), L = {};
+    menu.querySelectorAll("[data-b]").forEach(el => { const r = el.getBoundingClientRect();
+      L[el.dataset.b] = { x: +((r.left - M.left) / M.width * 100).toFixed(1), y: +((r.top - M.top) / M.height * 100).toFixed(1), w: +(r.width / M.width * 100).toFixed(1) }; });
+    D.layout = L; applyLayout(menu, L);
+  }
+  if (menu._arr) return; menu._arr = true;
+  let drag = null;
+  menu.addEventListener("pointerdown", e => {
+    if (!page.classList.contains("arrange")) return;
+    const el = e.target.closest("[data-b]"); if (!el) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const M = menu.getBoundingClientRect(), p = D.layout[el.dataset.b];
+    drag = { el, M, sx: e.clientX, sy: e.clientY, x: p.x, y: p.y, w: p.w }; el.classList.add("dragging");
+  });
+  menu.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const nx = Math.max(0, Math.min(100 - drag.w, drag.x + (e.clientX - drag.sx) / drag.M.width * 100));
+    const ny = Math.max(0, Math.min(94, drag.y + (e.clientY - drag.sy) / drag.M.height * 100));
+    drag.el.style.left = nx + "%"; drag.el.style.top = ny + "%";
+    D.layout[drag.el.dataset.b] = { x: +nx.toFixed(1), y: +ny.toFixed(1), w: drag.w };
+  });
+  const end = () => { if (drag) drag.el.classList.remove("dragging"); drag = null; };
+  menu.addEventListener("pointerup", end); menu.addEventListener("pointercancel", end);
+  menu.addEventListener("click", e => { if (page.classList.contains("arrange")) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+const bgTf = t => `translate(${t.x || 0}%,${t.y || 0}%) rotate(${t.r || 0}deg) scale(${(t.f || 1) * t.s},${t.s})`;
+/* масштаб и сдвиг фона: двумя пальцами — увеличить, одним — подвинуть */
+function bgEdit(page, on, D){
+  const track = page.querySelector("#slides"); if (!track) return;
+  page.classList.toggle("bgedit", on);
+  if (track._bg) return; track._bg = true;
+  const pts = new Map(); let st = null;
+  const cur = () => Math.round(track.scrollLeft / track.clientWidth);
+  const get = i => ({ s: 1, x: 0, y: 0, r: 0, f: 1, ...((D.bgt && D.bgt[i]) || {}) });
+  const put = (i, t) => {
+    const W = track.clientWidth, H = track.clientHeight, a = t.r * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+    const minS = Math.max((W * c + H * sn) / W, (W * sn + H * c) / H);   // чтобы повёрнутое фото закрывало весь экран
+    // если сдвигают фото без увеличения — чуть увеличиваем, чтобы края не открывались
+    t.s = Math.max(minS, minS + Math.max(Math.abs(t.x), Math.abs(t.y)) / 50, Math.min(5, t.s)); t.s = Math.min(5, t.s); const lim = (t.s - minS) * 50;
+    t.x = Math.max(-lim, Math.min(lim, t.x)); t.y = Math.max(-lim, Math.min(lim, t.y));
+    D.bgt = D.bgt || {}; D.bgt[i] = { s: +t.s.toFixed(3), x: +t.x.toFixed(2), y: +t.y.toFixed(2), r: +(t.r % 360).toFixed(1), f: t.f };
+    page.querySelectorAll(".slide .bg")[i].style.transform = bgTf(D.bgt[i]);
+  };
+  page._bgTurn = (deg, flip) => { const i = cur(), t = get(i); t.r += deg; if (flip) t.f *= -1; put(i, t); };
+  const ang = a => Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) * 180 / Math.PI;
+  const snap = () => { const a = [...pts.values()], i = cur(), t = get(i);
+    st = { i, t: { ...t }, mid: a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } : { ...a[0] },
+      d: a.length === 2 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0, ang: a.length === 2 ? ang(a) : 0 }; };
+  const peek = on => { const dp = page.querySelector(".dpanel"); if (dp) dp.classList.toggle("peek", on); };
+  track.addEventListener("pointerdown", e => { if (!page.classList.contains("bgedit")) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); track.setPointerCapture(e.pointerId); snap(); peek(true); });
+  track.addEventListener("pointermove", e => {
+    if (!st || !pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const a = [...pts.values()], W = track.clientWidth, H = track.clientHeight, t = { ...st.t };
+    const mid = a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } : a[0];
+    if (a.length === 2 && st.d){ t.s = st.t.s * Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) / st.d; t.r = st.t.r + (ang(a) - st.ang); }
+    t.x = st.t.x + (mid.x - st.mid.x) / W * 100; t.y = st.t.y + (mid.y - st.mid.y) / H * 100;
+    put(st.i, t);
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size) snap(); else { st = null; peek(false); } };
+  track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
+  track.addEventListener("wheel", e => { if (!page.classList.contains("bgedit")) return; e.preventDefault(); const i = cur(), t = { ...get(i) }; t.s *= e.deltaY < 0 ? 1.08 : 1 / 1.08; put(i, t); }, { passive:false });
+}
+
+/* аватарка: увеличить, сдвинуть, повернуть, отразить — в круге, как её увидят клиенты */
+function avatarCrop(m, D, done, prev){
+  const ov = document.createElement("div"); ov.className = "crop";
+  ov.innerHTML = `<div class="crop-t">Аватарка</div><div class="crop-c"><img src="${esc(m.avatar_url)}" alt=""></div>
+    <div class="crop-h">Двумя пальцами — увеличить, уменьшить и повернуть, одним — сдвинуть.</div>
+    <div class="crop-b"><button data-a="rot">↻ 90°</button><button data-a="flip">⇋ Отразить</button><button data-a="fit">Фото целиком</button><button data-a="reset">Сбросить</button></div>
+    <div class="crop-b"><button data-a="cancel">Отмена</button><button data-a="ok" class="ok">Готово</button></div>`;
+  document.body.appendChild(ov);
+  const img = ov.querySelector("img"), box = ov.querySelector(".crop-c");
+  const coverS = () => img.naturalWidth && img.naturalHeight ? Math.max(img.naturalWidth, img.naturalHeight) / Math.min(img.naturalWidth, img.naturalHeight) : 1;
+  // по умолчанию фото заполняет круг; у вертикальных фото лицо обычно сверху — показываем верхнюю часть
+  const initT = () => { const k = coverS(); return { s: k, x: 0, y: img.naturalHeight > img.naturalWidth ? (k - 1) * 35 : 0, r: 0, f: 1 }; };
+  let t = { s: 1, x: 0, y: 0, r: 0, f: 1, ...(D.avt || {}) };
+  const show = () => {
+    t.s = Math.max(.5, Math.min(8, t.s)); const lim = Math.max(t.s, 1) * 50;
+    t.x = Math.max(-lim, Math.min(lim, t.x)); t.y = Math.max(-lim, Math.min(lim, t.y));
+    img.style.transform = bgTf(t);
+    const live = document.querySelector("#sava .in img"); if (live){ live.style.objectFit = "contain"; live.style.transform = bgTf(t); }
+  };
+  if (!D.avt){ if (img.complete && img.naturalWidth) t = initT(); else img.addEventListener("load", () => { t = initT(); show(); }, { once:true }); }
+  show();
+  const pts = new Map(); let st = null;
+  const ang = a => Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) * 180 / Math.PI;
+  const snap = () => { const a = [...pts.values()]; st = { t: { ...t }, mid: a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } : { ...a[0] }, d: a.length === 2 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0, ang: a.length === 2 ? ang(a) : 0 }; };
+  ov.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); ov.setPointerCapture(e.pointerId); snap(); });
+  ov.addEventListener("pointermove", e => {
+    if (!st || !pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const a = [...pts.values()], W = box.clientWidth, n = { ...st.t };
+    const mid = a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } : a[0];
+    if (a.length === 2 && st.d){ n.s = st.t.s * Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) / st.d; n.r = st.t.r + ang(a) - st.ang; }
+    n.x = st.t.x + (mid.x - st.mid.x) / W * 100; n.y = st.t.y + (mid.y - st.mid.y) / W * 100; t = n; show();
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size) snap(); else st = null; };
+  ov.addEventListener("pointerup", up); ov.addEventListener("pointercancel", up);
+  ov.addEventListener("wheel", e => { e.preventDefault(); t.s *= e.deltaY < 0 ? 1.08 : 1 / 1.08; show(); }, { passive:false });
+  ov.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
+    const a = b.dataset.a;
+    if (a === "rot"){ t.r += 90; show(); } else if (a === "flip"){ t.f *= -1; show(); }
+    else if (a === "reset"){ t = initT(); show(); }
+    else if (a === "fit"){ t = { ...t, s: 1, x: 0, y: 0 }; show(); }
+    else if (a === "cancel"){
+      if (prev){ m.avatar_url = prev.url; D.avt = prev.avt; }
+      const boxL = document.querySelector("#sava .in");
+      if (boxL) boxL.innerHTML = m.avatar_url ? `<img src="${esc(m.avatar_url)}" alt="" style="${D.avt ? "object-fit:contain;transform:" + bgTf(D.avt) : ""}">` : esc(initials(m.display_name));
+      ov.remove(); done && done();
+    }
+    else { D.avt = { s: +t.s.toFixed(3), x: +t.x.toFixed(2), y: +t.y.toFixed(2), r: +(t.r % 360).toFixed(1), f: t.f }; ov.remove(); done && done(); }
+  });
+}
+
+/* выбор текста нажатием прямо на странице */
+const PICK = [["name", ".hname"], ["info", ".hinfo"], ["btn", ".acts .main, .acts .mb, .acts .bwrap"], ["slide", ".slide .panel"]];
+function pickMode(page, on, cur, cb){
+  page.classList.toggle("pick", on);
+  page._pickCb = cb;
+  page.querySelectorAll(".picked").forEach(x => x.classList.remove("picked"));
+  if (on && cur){ const sel = (PICK.find(p => p[0] === cur) || [])[1]; if (sel) page.querySelectorAll(sel).forEach(x => x.classList.add("picked")); }
+  if (page._pickBound) return; page._pickBound = true;
+  page.addEventListener("click", e => {
+    if (!page.classList.contains("pick") || e.target.closest(".dpanel")) return;
+    for (const [k, sel] of PICK){ if (e.target.closest(sel)){ e.preventDefault(); e.stopPropagation(); page._pickCb && page._pickCb(k); return; } }
+  }, true);
+}
+
+/* контур букв, растущий внутрь: SVG-фильтр «сжимает» букву, по краю остаётся цвет контура.
+   На 100% контур занимает всю букву — она целиком перекрашивается. Внутренних линий нет. */
+const K_MAX = { n: 2.6, i: 1.3, b: 1.3, s: 1.4 };
+function updK(page, D, t){
+  if (!page) return;
+  let svg = document.getElementById("kfilters");
+  if (!svg){ svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "kfilters"; svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.style.position = "absolute"; document.body.appendChild(svg); }
+  const fills = {
+    n: [({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor || "#ffffff", D.no / 100, D.nts / 100 * D.no / 100, D.noc],
+    i: [D.icolor || "#ffffff", D.io / 100, D.its / 100 * D.io / 100, D.ioc],
+    b: [D.bcolor || "#ffffff", D.to / 100, D.ts / 100 * D.to / 100, D.boc],
+    s: [D.scolor || (D.glass === "light" ? "#1d1a18" : "#ffffff"), D.sto / 100, D.sts2 / 100 * D.sto / 100, D.soc],
+  };
+  let html = "";
+  for (const k of ["n","i","b","s"]){
+    const p = +D[k + "kw"] || 0, on = p > 0;
+    page.dataset[k + "k"] = on ? "on" : "";
+    if (!on) continue;
+    // порог по размытой букве: 0.5 — край буквы, чем выше — тем глубже контур заходит внутрь; плавно, без скачков
+    // радиус «сжатия» браузер округляет до целых пикселей экрана — смешиваем два соседних шага, чтобы ползунок шёл плавно
+    const dpr = window.devicePixelRatio || 1, rd = p / 100 * K_MAX[k] * dpr, r0 = Math.floor(rd) / dpr, r1 = Math.ceil(rd) / dpr, f = (rd - Math.floor(rd)).toFixed(3), [fc, fo, so, oc] = fills[k];
+    html += `<filter id="kf-${k}" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+      <feMorphology in="SourceAlpha" operator="erode" radius="${r0}" result="c0"/>
+      <feMorphology in="SourceAlpha" operator="erode" radius="${r1}" result="c1"/>
+      <feComposite in="c0" in2="c1" operator="arithmetic" k1="0" k2="${(1 - f).toFixed(3)}" k3="${f}" k4="0" result="core"/>
+      <feComposite in="SourceAlpha" in2="core" operator="out" result="ring"/>
+      <feFlood flood-color="${D[k + "kc"]}"/><feComposite in2="ring" operator="in" result="outline"/>
+      <feFlood flood-color="${fc}" flood-opacity="${fo}"/><feComposite in2="core" operator="in" result="fill"/>
+      <feMerge result="m"><feMergeNode in="outline"/><feMergeNode in="fill"/></feMerge>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="${oc === "light" ? "#ffffff" : "#000000"}" flood-opacity="${(so * .9).toFixed(2)}"/>
+    </filter>`;
+  }
+  svg.innerHTML = html;
+}
+
+function openSheet(title, html, bind, top){
+  closeSheet();
+  const host = document.querySelector(".mp") || document.body;
+  const bg = document.createElement("div"); bg.className = "sheet-bg"; bg.onclick = closeSheet;
+  if (top) bg.style.background = "transparent";
+  const sh = document.createElement("div"); sh.className = "sheet" + (top ? " top" : ""); sh.setAttribute("role", "dialog");
+  sh.innerHTML = `<div class="inner"><div class="grab"></div><div class="sh"><h2>${esc(title)}</h2><button class="x" aria-label="Закрыть">✕</button></div>${html}</div>`;
+  sh.querySelector(".x").onclick = closeSheet;
+  host.append(bg, sh);
+  if (bind) bind(sh);
+}
+function closeSheet(){ document.querySelectorAll(".sheet,.sheet-bg").forEach(e => e.remove()); }
+
+function viewBook(master, service){
+  app.classList.remove("bleed"); window.scrollTo(0,0);
+  app.innerHTML = `
+    <button class="linkback" id="back">← ${esc(master.display_name)}</button>
+    <div class="card glass">
+      <div class="row" style="align-items:flex-start"><img class="thumb" src="${coverOf(master)}" alt=""><div style="flex:1"><h2 style="margin:0">${esc(service.title)}</h2><div class="muted">${esc(master.display_name)} · ${money(service.price)}</div></div></div>
+      <label for="when">Когда</label><input id="when" type="datetime-local">
+      <label for="note">Комментарий мастеру</label><textarea id="note"></textarea>
+      <div class="stack"><button class="btn" id="go">Отправить заявку</button></div>
+      <div class="err" id="err"></div>
+    </div>`;
+  app.querySelector("#back").onclick = () => viewMaster(master.id);
+  app.querySelector("#go").onclick = async () => {
+    const w = app.querySelector("#when").value;
+    const { data, error } = await sb.from("orders").insert({
+      client_id: me.id, master_id: master.id, service_id: service.id,
+      scheduled_at: w ? new Date(w).toISOString() : null,
+      note: app.querySelector("#note").value.trim() || null
+    }).select().single();
+    if (error) return showErr(app.querySelector("#err"), error);
+    viewOrder(data.id);
+  };
+}
+
+/* ---------- Заказы ---------- */
+const ORDER_SELECT = "*, client:profiles!orders_client_id_fkey(id, display_name, cover_url, theme), master:profiles!orders_master_id_fkey(id, display_name, cover_url, theme), service:services(title, price)";
+
+async function viewOrders(){
+  app.innerHTML = `<h1>Заказы</h1><p class="muted">Загрузка…</p>`;
+  const { data, error } = await sb.from("orders").select(ORDER_SELECT).order("created_at", { ascending:false });
+  if (error) return app.innerHTML = `<div class="err">${esc(error.message)}</div>`;
+  if (!data.length) return app.innerHTML = `<h1>Заказы</h1><div class="card glass muted">Заказов пока нет. Выберите мастера во вкладке «Мастера».</div>`;
+  app.innerHTML = `<h1 style="margin-bottom:16px">Заказы</h1><div class="olist">` + data.map(o => {
+    const iAmMaster = o.master_id === me.id, other = iAmMaster ? o.client : o.master;
+    return `<div class="card glass" data-open="${o.id}">
+      <img class="thumb" src="${other ? coverOf(other) : ""}" alt="">
+      <div style="flex:1;min-width:0">
+        <div class="row"><b>${esc(o.service?.title || "Консультация")}</b><span class="status s-${o.status}">${STATUS[o.status]}</span></div>
+        <div class="muted">${iAmMaster ? "Клиент" : "Мастер"}: ${esc(other?.display_name)} · ${fmt(o.scheduled_at)}</div>
+      </div></div>`;
+  }).join("") + `</div>`;
+  app.querySelectorAll("[data-open]").forEach(c => c.onclick = () => viewOrder(c.dataset.open));
+}
+
+async function viewOrder(id){
+  stopChat(); app.classList.remove("bleed"); setTab("orders"); window.scrollTo(0,0);
+  const { data: o, error } = await sb.from("orders").select(ORDER_SELECT).eq("id", id).single();
+  if (error) return app.innerHTML = `<div class="err">${esc(error.message)}</div>`;
+  const iAmMaster = o.master_id === me.id, other = iAmMaster ? o.client : o.master;
+  const actions = [];
+  if (iAmMaster && o.status === "new") actions.push(["confirmed","Подтвердить",""]);
+  if (iAmMaster && o.status === "confirmed") actions.push(["done","Выполнен",""]);
+  if (o.status === "new" || o.status === "confirmed") actions.push(["cancelled","Отменить","danger"]);
+  app.innerHTML = `
+    <button class="linkback" id="back">← Все заказы</button>
+    <div class="card glass">
+      <div class="row" style="align-items:flex-start">
+        <img class="thumb" src="${other ? coverOf(other) : ""}" alt="">
+        <div style="flex:1;min-width:0"><h2 style="margin:0 0 2px">${esc(o.service?.title || "Консультация")}</h2>
+        <div class="muted">${iAmMaster ? "Клиент" : "Мастер"}: ${esc(other?.display_name)}</div></div>
+        <span class="status s-${o.status}">${STATUS[o.status]}</span>
+      </div>
+      <div class="muted" style="margin-top:10px">${fmt(o.scheduled_at)} · ${money(o.service?.price)}</div>
+      ${o.note ? `<p style="margin:8px 0 0">${esc(o.note)}</p>` : ""}
+      ${actions.length ? `<div class="stack">${actions.map(([s,t,c]) => `<button class="btn sm ${c}" data-st="${s}">${t}</button>`).join("")}</div>` : ""}
+      <div class="err" id="err"></div>
+    </div>
+    <div class="card glass">
+      <h3 style="margin-bottom:8px">Переписка</h3>
+      <div class="chat" id="chat"><span class="muted">Загрузка…</span></div>
+      <div class="row" style="margin-top:10px">
+        <input id="text" placeholder="Сообщение" aria-label="Сообщение">
+        <button class="btn sm" id="send">Отправить</button>
+      </div>
+    </div>`;
+  app.querySelector("#back").onclick = () => go("orders");
+  app.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("orders").update({ status: b.dataset.st }).eq("id", id);
+    if (error) return showErr(app.querySelector("#err"), error);
+    viewOrder(id);
+  });
+  const chat = app.querySelector("#chat"), seen = new Set();
+  const names = { [o.client_id]: o.client?.display_name, [o.master_id]: o.master?.display_name };
+  const add = m => {
+    if (seen.has(m.id)) return; seen.add(m.id);
+    if (chat.querySelector(".muted")) chat.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = "msg" + (m.sender_id === me.id ? " mine" : "");
+    d.innerHTML = `<small>${esc(names[m.sender_id] || "")} · ${fmt(m.created_at)}</small>${esc(m.body)}`;
+    chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  };
+  const { data: msgs } = await sb.from("messages").select("*").eq("order_id", id).order("created_at");
+  chat.innerHTML = msgs?.length ? "" : `<span class="muted">Сообщений пока нет</span>`;
+  (msgs || []).forEach(add);
+  chatChannel = sb.channel("order-" + id)
+    .on("postgres_changes", { event:"INSERT", schema:"public", table:"messages", filter:`order_id=eq.${id}` }, p => add(p.new))
+    .on("postgres_changes", { event:"UPDATE", schema:"public", table:"orders", filter:`id=eq.${id}` }, () => viewOrder(id))
+    .subscribe();
+  const input = app.querySelector("#text");
+  const send = async () => {
+    const body = input.value.trim(); if (!body) return;
+    input.value = "";
+    const { data, error } = await sb.from("messages").insert({ order_id: Number(id), sender_id: me.id, body }).select().single();
+    if (error) return showErr(app.querySelector("#err"), error);
+    add(data);
+  };
+  app.querySelector("#send").onclick = send;
+  input.onkeydown = e => { if (e.key === "Enter") send(); };
+}
+
+/* ---------- Профиль ---------- */
+async function upload(file, kind){
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+  const path = `${me.id}/${kind}-${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from("media").upload(path, file, { upsert: true, contentType: file.type });
+  if (error) throw error;
+  return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+}
+
+async function viewProfile(){
+  await loadProfile();
+  const p = profile || {};
+  let theme = p.theme || "warm";
+  app.innerHTML = `
+    <h1 style="margin-bottom:16px">Профиль</h1>
+    ${p.is_master ? `
+    <div class="card glass">
+      <div class="row"><h2 style="margin:0">Моя страница</h2><button class="btn sm glassy" id="preview">Посмотреть</button></div>
+      <label>Оформление</label>
+      <div class="themes">${Object.entries(THEMES).map(([k,t]) => `<button class="th ${k===theme?"on":""}" data-theme="${k}" style="background:${t.bg};color:${t.text}"><img src="${art(me.id, k, 240, 320)}" alt=""><span>${t.name}</span></button>`).join("")}</div>
+      <label for="cover">Фон вашей страницы</label>
+      <div class="upl"><img src="${coverOf({...p, theme})}" alt="" id="coverImg"><input id="cover" type="file" accept="image/*"></div>
+      <label for="avatar">Витрина: логотип, красивое фото или ваше лицо. Его видят на главной</label>
+      <div class="upl"><img src="${p.avatar_url || art(me.id, theme, 160, 160)}" alt="" id="avaImg" style="border-radius:50%"><input id="avatar" type="file" accept="image/*"></div>
+      <div class="check"><input type="checkbox" id="shp" ${p.show_prices ? "checked" : ""}><label for="shp" style="margin:0;font-size:15px;color:var(--text)">Показывать цены клиентам</label></div>
+      <label>Слайды страницы (листаются вбок, первый — главный)</label>
+      <div id="slEd"></div>
+      <div class="chips" style="margin:8px 0 0;flex-wrap:wrap">${["prices","about","works","text"].map(k => `<button class="chip" data-addsl="${k}">+ ${SLIDE_TYPES[k]}</button>`).join("")}</div>
+      <label for="cat">Сфера</label><select id="cat">${Object.entries(CATS).map(([k,n]) => `<option value="${k}" ${p.category===k?"selected":""}>${n}</option>`).join("")}</select>
+      <label for="sp">Специализация</label><input id="sp" value="${esc(p.specialty)}" placeholder="Например: массаж, ремонт ванных, магазин косметики">
+      <label for="bio">О себе</label><textarea id="bio" placeholder="Пара предложений для клиентов">${esc(p.bio)}</textarea>
+    </div>` : ""}
+    <div class="card glass">
+      <h2>Данные</h2>
+      <label for="dn">Имя</label><input id="dn" value="${esc(p.display_name)}">
+      <label for="ph">Телефон</label><input id="ph" value="${esc(p.phone)}">
+      <label for="ct">Город</label><input id="ct" value="${esc(p.city)}">
+      <div class="check"><input type="checkbox" id="ism" ${p.is_master ? "checked" : ""}><label for="ism" style="margin:0;font-size:15px;color:var(--text)">Я мастер, принимаю заказы</label></div>
+      <div class="stack"><button class="btn" id="save">Сохранить</button></div>
+      <div class="err" id="err"></div>
+    </div>
+    <div id="stories"></div>
+    <div id="works"></div>
+    <div id="svc"></div>
+    <button class="btn danger" id="out">Выйти</button>`;
+  const err = app.querySelector("#err");
+  let slides = JSON.parse(JSON.stringify(p.slides?.length ? p.slides : DEFAULT_SLIDES));
+  const slEd = app.querySelector("#slEd");
+  const drawSlides = () => { if (!slEd) return;
+    slEd.innerHTML = slides.map((sl, i) => `<div class="sl-row"><b>${i + 1}. ${SLIDE_TYPES[sl.type]}${sl.type === "text" && sl.title ? ": " + esc(sl.title) : ""}</b>
+      ${sl.type === "main" ? '<span class="muted">всегда первый</span>' : `<button data-mv="${i}" data-d="-1" ${i < 2 ? "disabled" : ""} aria-label="Выше">↑</button><button data-mv="${i}" data-d="1" ${i === slides.length - 1 ? "disabled" : ""} aria-label="Ниже">↓</button><button data-rm="${i}" aria-label="Убрать">✕</button>`}</div>
+      ${sl.type === "text" ? `<div class="sl-text"><input data-tt="${i}" placeholder="Заголовок, например: преимущества массажа" value="${esc(sl.title)}"><textarea data-tb="${i}" placeholder="Текст слайда">${esc(sl.body)}</textarea></div>` : ""}`).join("");
+    slEd.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; [slides[i], slides[j]] = [slides[j], slides[i]]; drawSlides(); });
+    slEd.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { slides.splice(+b.dataset.rm, 1); drawSlides(); });
+    slEd.querySelectorAll("[data-tt]").forEach(x => x.oninput = () => slides[+x.dataset.tt].title = x.value);
+    slEd.querySelectorAll("[data-tb]").forEach(x => x.oninput = () => slides[+x.dataset.tb].body = x.value);
+  };
+  drawSlides();
+  app.querySelectorAll("[data-addsl]").forEach(b => b.onclick = () => { slides.push({ type: b.dataset.addsl, ...(b.dataset.addsl === "text" ? { title:"", body:"" } : {}) }); drawSlides(); });
+  app.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
+    theme = b.dataset.theme;
+    app.querySelectorAll("[data-theme]").forEach(x => x.classList.toggle("on", x === b));
+    if (!p.cover_url) app.querySelector("#coverImg").src = art(me.id, theme);
+  });
+  let coverUrl = p.cover_url, avatarUrl = p.avatar_url;
+  const fileInput = (sel, kind, imgSel, set) => {
+    const el = app.querySelector(sel); if (!el) return;
+    el.onchange = async () => {
+      const f = el.files[0]; if (!f) return;
+      err.textContent = "Загружаю фото…";
+      try { const url = await upload(f, kind); set(url); app.querySelector(imgSel).src = url; err.textContent = "Фото загружено. Нажмите «Сохранить»."; }
+      catch(e){ showErr(err, e); }
+    };
+  };
+  fileInput("#cover", "cover", "#coverImg", u => coverUrl = u);
+  fileInput("#avatar", "avatar", "#avaImg", u => avatarUrl = u);
+  const save = async () => {
+    const upd = {
+      display_name: app.querySelector("#dn").value.trim(),
+      phone: app.querySelector("#ph").value.trim() || null,
+      city: app.querySelector("#ct").value.trim() || null,
+      is_master: app.querySelector("#ism").checked
+    };
+    if (p.is_master) Object.assign(upd, {
+      theme, slides, category: app.querySelector("#cat").value, show_prices: app.querySelector("#shp").checked, cover_url: coverUrl || null, avatar_url: avatarUrl || null,
+      specialty: app.querySelector("#sp").value.trim() || null,
+      bio: app.querySelector("#bio").value.trim() || null
+    });
+    const { error } = await sb.from("profiles").update(upd).eq("id", me.id);
+    if (error) { showErr(err, error); return false; }
+    return true;
+  };
+  app.querySelector("#save").onclick = async () => { if (await save()) viewProfile(); };
+  const pv = app.querySelector("#preview");
+  if (pv) pv.onclick = async () => {
+    if (!(await save())) return;
+    const { data } = await sb.from("profiles").select("id, display_name, city, specialty, bio, avatar_url, cover_url, theme, design, slides, category, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)").eq("id", me.id).single();
+    mastersCache = [data, ...mastersCache.filter(m => m.id !== me.id)];
+    viewMaster(me.id);
+  };
+  app.querySelector("#out").onclick = () => sb.auth.signOut();
+  if (p.is_master){ renderStories(); renderWorks(); renderServices(); }
+}
+
+/* ---------- Сторис ---------- */
+function storySeen(mid, list){ try { return localStorage.getItem("seen-" + mid) === String(list[list.length-1].id); } catch(e){ return false; } }
+const ago = d => { const h = Math.floor((Date.now() - new Date(d)) / 3600000); return h < 1 ? "только что" : h + " ч назад"; };
+function openStories(m, list, onDone, onBook){
+  let i = 0, timer = null, start = 0; const DUR = 5000;
+  const th = m.theme || "warm";
+  const v = document.createElement("div"); v.className = "sv"; v.setAttribute("role", "dialog");
+  document.body.appendChild(v);
+  const close = () => { clearInterval(timer); v.remove(); document.removeEventListener("keydown", key);
+    try { localStorage.setItem("seen-" + m.id, String(list[list.length-1].id)); } catch(e){} onDone && onDone(); };
+  const show = k => {
+    if (k < 0) k = 0; if (k >= list.length) return close();
+    i = k; const st = list[i];
+    v.innerHTML = `<img class="st-img" src="${esc(imgSrc(st.image_url, st.id, th))}" alt="">
+      <div class="bars">${list.map((_, j) => `<i><b style="width:${j < i ? 100 : 0}%"></b></i>`).join("")}</div>
+      <div class="hd"><div class="a">${m.avatar_url ? `<img src="${esc(m.avatar_url)}" alt="">` : esc(initials(m.display_name))}</div>
+        <div class="t">${esc(m.display_name)}<small>${ago(st.created_at)}</small></div><button aria-label="Закрыть">✕</button></div>
+      <div class="zones"><div data-z="-1"></div><div data-z="1"></div></div>
+      ${st.caption || onBook ? `<div class="cap on-img">${st.caption ? `<div>${esc(st.caption)}</div>` : ""}${onBook ? `<button class="btn" id="sbook">Записаться</button>` : ""}</div>` : ""}`;
+    v.querySelector(".hd button").onclick = close;
+    v.querySelectorAll("[data-z]").forEach(z => z.onclick = () => show(i + +z.dataset.z));
+    const sb2 = v.querySelector("#sbook"); if (sb2) sb2.onclick = () => { close(); onBook(); };
+    const bar = v.querySelectorAll(".bars b")[i]; start = Date.now(); clearInterval(timer);
+    timer = setInterval(() => { const p = (Date.now() - start) / DUR; bar.style.width = Math.min(100, p*100) + "%"; if (p >= 1) show(i + 1); }, 50);
+  };
+  const key = e => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") show(i + 1); if (e.key === "ArrowLeft") show(i - 1); };
+  document.addEventListener("keydown", key);
+  show(0);
+}
+async function renderStories(){
+  const box = app.querySelector("#stories"); if (!box) return;
+  const since = new Date(Date.now() - 24*3600*1000).toISOString();
+  const { data } = await sb.from("stories").select("*").eq("master_id", me.id).gt("created_at", since).order("created_at", { ascending:true });
+  box.innerHTML = `
+    <div class="card glass">
+      <h2>Сторис</h2>
+      <p class="muted" style="margin-top:-6px">Видны клиентам 24 часа в кружке на вашей странице.</p>
+      ${data?.length ? `<div class="st-list">${data.map(st => `<button data-dels="${st.id}" title="Удалить"><img src="${esc(imgSrc(st.image_url, st.id, profile?.theme))}" alt=""><span>✕</span></button>`).join("")}</div>` : ""}
+      <label for="scap">Подпись</label><input id="scap" placeholder="Например: свободные окна на пятницу">
+      <label for="sfile">Фото для сторис</label><input id="sfile" type="file" accept="image/*">
+      <div class="err" id="serr2"></div>
+    </div>`;
+  box.querySelectorAll("[data-dels]").forEach(b => b.onclick = async () => { await sb.from("stories").delete().eq("id", b.dataset.dels); renderStories(); });
+  box.querySelector("#sfile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const err = box.querySelector("#serr2"); err.textContent = "Загружаю…";
+    try { const url = await upload(f, "story"); const { error } = await sb.from("stories").insert({ master_id: me.id, image_url: url, caption: box.querySelector("#scap").value.trim() || null }); if (error) throw error; renderStories(); }
+    catch(x){ showErr(err, x); }
+  };
+}
+
+/* ===== Фото работ: просмотр на весь экран и меню мастера ===== */
+/* касание — onTap, удержание ~0,5 с без движения — onHold. Сдвинули палец — это прокрутка, ничего не делаем */
+function bindPress(root, sel, onTap, onHold){
+  let p = null;
+  root.addEventListener("contextmenu", e => { if (e.target.closest(sel)) e.preventDefault(); });
+  const cancel = () => { if (!p) return; clearTimeout(p.tm); p.el.classList.remove("lp"); p = null; };
+  root.addEventListener("pointerdown", e => {
+    const el = e.target.closest(sel); if (!el || e.button > 0) return;
+    p = { el, x: e.clientX, y: e.clientY, held: false };
+    if (onHold) { el.classList.add("lp"); p.tm = setTimeout(() => { if (!p) return; p.held = true; el.classList.remove("lp"); try { navigator.vibrate?.(12); } catch(x){} onHold(el); }, 480); }
+  });
+  root.addEventListener("pointermove", e => { if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancel(); });
+  root.addEventListener("pointercancel", cancel);
+  root.addEventListener("pointerup", () => { if (!p) return; const { el, held } = p; cancel(); if (!held) onTap(el); });
+}
+function workViewer(list, idx, th, opt = {}){
+  document.querySelector(".wview")?.remove();
+  const ov = document.createElement("div"); ov.className = "wview"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Фото работ");
+  ov.innerHTML = `<div class="wv-top"><span class="wv-n"></span>${opt.menu ? `<button class="wv-more" aria-label="Действия с фото">⋯</button>` : ""}<button class="wv-x" aria-label="Закрыть">✕</button></div>
+    <div class="wv-track">${list.map(w => `<figure><img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}" draggable="false">${w.caption ? `<figcaption>${esc(w.caption)}</figcaption>` : ""}</figure>`).join("")}</div>`;
+  document.body.appendChild(ov);
+  const tr = ov.querySelector(".wv-track"), n = ov.querySelector(".wv-n"), t0 = Date.now();
+  const cur = () => Math.max(0, Math.min(list.length - 1, Math.round(tr.scrollLeft / (tr.clientWidth || 1))));
+  const upd = () => { n.textContent = list.length > 1 ? `${cur() + 1} из ${list.length}` : ""; };
+  tr.scrollLeft = idx * tr.clientWidth; requestAnimationFrame(() => { tr.scrollLeft = idx * tr.clientWidth; upd(); });
+  tr.addEventListener("scroll", upd, { passive:true });
+  const key = e => { if (document.querySelector(".wmenu")) return; if (e.key === "Escape") close();
+    const d = { ArrowRight:1, ArrowLeft:-1 }[e.key]; if (d) tr.scrollBy({ left: d * tr.clientWidth, behavior:"smooth" }); };
+  const close = () => { document.removeEventListener("keydown", key); ov.classList.add("out"); setTimeout(() => ov.remove(), 160); };
+  document.addEventListener("keydown", key);
+  ov.querySelector(".wv-x").onclick = close;
+  tr.addEventListener("click", e => { if (Date.now() - t0 > 400 && e.target.tagName === "FIGURE") close(); });
+  if (opt.menu) { const menu = () => opt.menu(list[cur()], close);
+    ov.querySelector(".wv-more").onclick = menu; bindPress(tr, "img", () => {}, menu); }
+  /* вверх-вниз тоже листает: вверх — следующее фото, вниз — предыдущее. На первом фото смахнуть вниз — закрыть */
+  let s = null, anim = false;
+  const H = () => ov.clientHeight;
+  tr.addEventListener("touchstart", e => { if (anim) return; const t = e.touches[0]; s = { x: t.clientX, y: t.clientY, v: null, dy: 0, t0: performance.now() }; }, { passive:true });
+  tr.addEventListener("touchmove", e => { if (!s) return; const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (s.v === null) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) s.v = true; else if (Math.abs(dx) > 10) { s = null; return; } else return; }
+    const i = cur(), last = i === list.length - 1;
+    s.dy = dy < 0 && last ? dy * .3 : dy;            // за последним фото — упругое сопротивление
+    tr.style.transition = "none"; tr.style.transform = `translateY(${s.dy}px)`;
+    if (i === 0 && dy > 0) ov.style.background = `rgba(0,0,0,${1 - Math.min(.75, dy / 360)})`; }, { passive:true });
+  tr.addEventListener("touchend", () => { if (!s || !s.v) { s = null; return; }
+    const dy = s.dy, fast = Math.abs(dy) / (performance.now() - s.t0) > .5, i = cur(); s = null;
+    const back = () => { tr.style.transition = "transform .25s ease"; tr.style.transform = ""; ov.style.background = ""; };
+    const go = Math.abs(dy) > H() * .15 || (fast && Math.abs(dy) > 30) ? (dy < 0 ? 1 : -1) : 0;
+    if (!go) return back();
+    if (go === -1 && i === 0) return close();
+    if (go === 1 && i === list.length - 1) return back();
+    anim = true; const h = H();
+    tr.style.transition = "transform .2s ease-in"; tr.style.transform = `translateY(${-go * h}px)`;
+    setTimeout(() => { tr.style.transition = "none"; tr.scrollLeft = (i + go) * tr.clientWidth; upd();
+      tr.style.transform = `translateY(${go * h}px)`; void tr.offsetHeight;
+      tr.style.transition = "transform .28s cubic-bezier(.22,.8,.24,1)"; tr.style.transform = "";
+      setTimeout(() => { anim = false; }, 290); }, 200);
+  });
+  return { close };
+}
+/* куда можно поставить фото из работ: аватарка, обложка (она же фон главного экрана), фоны слайдов */
+function pageSlides(m){ let sl = (m.slides?.length ? m.slides : DEFAULT_SLIDES).filter(x => SLIDE_TYPES[x.type]);
+  if (sl[0]?.type !== "main") sl = [{type:"main"}, ...sl.filter(x => x.type !== "main")]; return sl.map(x => ({ ...x })); }
+const photoTargets = m => [["avatar","Аватарка"],["bg0","Обложка в ленте и фон главного экрана"],
+  ...pageSlides(m).slice(1).map((sl, i) => ["bg" + (i + 1), "Фон слайда «" + (sl.title || SLIDE_TYPES[sl.type]) + "»"])];
+async function useWorkAs(m, k, src){
+  const slides = pageSlides(m), D = { ...(m.design || {}) }, upd = {};
+  if (k === "avatar"){ m.avatar_url = upd.avatar_url = src; D.avt = null; }
+  else { const i = +k.slice(2); if (D.bgt) { D.bgt = { ...D.bgt }; delete D.bgt[i]; }
+    if (i === 0) m.cover_url = upd.cover_url = src; else { slides[i].image_url = src; m.slides = upd.slides = slides; } }
+  m.design = upd.design = D;
+  return sb.from("profiles").update(upd).eq("id", me.id);
+}
+/* выбрать фото из работ (в редакторе дизайна) */
+function pickWork(list, th, onPick){
+  document.querySelectorAll(".wmenu,.wmenu-bg").forEach(e => e.remove());
+  const bg = document.createElement("div"); bg.className = "wmenu-bg";
+  const mn = document.createElement("div"); mn.className = "wmenu"; mn.setAttribute("role", "dialog"); mn.setAttribute("aria-label", "Фото из работ");
+  const close = () => { bg.remove(); mn.remove(); }; bg.onclick = close;
+  mn.innerHTML = `<p class="wm-q">Выберите фото из работ</p><div class="wm-grid">${list.map((w, k) => `<button data-k="${k}"><img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}"></button>`).join("")}</div>
+    <button class="wi cancel">Отмена</button>`;
+  mn.querySelector(".cancel").onclick = close;
+  mn.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { close(); onPick(imgSrc(list[+b.dataset.k].image_url, list[+b.dataset.k].id, th)); });
+  document.body.append(bg, mn);
+}
+/* меню мастера для одного фото: подпись, первой, заменить, удалить */
+function workMenu(w, th, opt){
+  if (!w) return;
+  document.querySelectorAll(".wmenu,.wmenu-bg").forEach(e => e.remove());
+  const bg = document.createElement("div"); bg.className = "wmenu-bg";
+  const mn = document.createElement("div"); mn.className = "wmenu"; mn.setAttribute("role", "dialog"); mn.setAttribute("aria-label", "Действия с фото");
+  const close = () => { bg.remove(); mn.remove(); };
+  bg.onclick = close;
+  const head = `<div class="wm-head"><img src="${esc(imgSrc(w.image_url, w.id, th))}" alt=""><span>${w.caption ? esc(w.caption) : "Без подписи"}</span></div><div class="wm-err"></div>`;
+  const done = async (q, msg) => { const er = mn.querySelector(".wm-err"); er.textContent = msg || "Сохраняю…";
+    try { const { error } = await q(); if (error) throw error; close(); opt.reload(); } catch(x){ er.textContent = "Не получилось: " + (x.message || x); } };
+  const main = () => {
+    mn.innerHTML = head + `
+      ${opt.open ? `<button class="wi" data-a="open"><i>⤢</i>Открыть на весь экран</button>` : ""}
+      <button class="wi" data-a="cap"><i>✎</i>${w.caption ? "Изменить подпись" : "Добавить подпись"}</button>
+      <button class="wi" data-a="top"><i>↑</i>Поставить первой</button>
+      ${opt.useAs ? `<button class="wi" data-a="use"><i>⇪</i>Поставить на страницу…</button>` : ""}
+      <label class="wi"><i>⟳</i>Заменить фото<input type="file" accept="image/*" hidden></label>
+      <button class="wi red" data-a="del"><i>✕</i>Удалить</button>
+      <button class="wi cancel" data-a="x">Отмена</button>`;
+    const act = {
+      open: () => { close(); opt.open(); },
+      x: close,
+      use: () => { mn.innerHTML = head + `<p class="wm-q">Куда поставить это фото?</p>` + opt.targets.map(([k, n]) => `<button class="wi" data-t="${k}"><i>${k === "avatar" ? "◉" : "▣"}</i>${esc(n)}</button>`).join("")
+          + `<button class="wi cancel" data-b="back">Назад</button>`;
+        mn.querySelector('[data-b="back"]').onclick = main;
+        mn.querySelectorAll("[data-t]").forEach(b => b.onclick = () => done(() => opt.useAs(b.dataset.t, imgSrc(w.image_url, w.id, th)), "Ставлю фото…")); },
+      top: () => done(() => sb.from("works").update({ created_at: new Date().toISOString() }).eq("id", w.id)),
+      cap: () => { mn.innerHTML = head + `<textarea maxlength="300" placeholder="Например: классический массаж спины, курс 10 сеансов">${esc(w.caption || "")}</textarea>
+          <div class="wm-row"><button data-b="back">Отмена</button><button class="ok" data-b="save">Сохранить</button></div>`;
+        const ta = mn.querySelector("textarea"); ta.focus();
+        mn.querySelector('[data-b="back"]').onclick = main;
+        mn.querySelector('[data-b="save"]').onclick = () => done(() => sb.from("works").update({ caption: ta.value.trim() || null }).eq("id", w.id)); },
+      del: () => { mn.innerHTML = head + `<p class="wm-q">Удалить это фото из работ? Вернуть его будет нельзя.</p>
+          <div class="wm-row"><button data-b="back">Отмена</button><button class="del" data-b="yes">Удалить</button></div>`;
+        mn.querySelector('[data-b="back"]').onclick = main;
+        mn.querySelector('[data-b="yes"]').onclick = () => done(() => sb.from("works").delete().eq("id", w.id), "Удаляю…"); }
+    };
+    mn.querySelectorAll("[data-a]").forEach(b => b.onclick = act[b.dataset.a]);
+    mn.querySelector('input[type="file"]').onchange = e => { const f = e.target.files[0]; if (!f) return;
+      done(async () => { const url = await upload(f, "work"); return sb.from("works").update({ image_url: url }).eq("id", w.id); }, "Загружаю новое фото…"); };
+  };
+  main();
+  document.body.append(bg, mn);
+}
+
+async function renderWorks(){
+  const box = app.querySelector("#works");
+  const { data } = await sb.from("works").select("*").eq("master_id", me.id).order("created_at", { ascending:false });
+  box.innerHTML = `
+    <div class="card glass">
+      <h2>Мои работы</h2>
+      ${data?.length ? `<div class="pwgal">${data.map((w, k) => `<img src="${esc(imgSrc(w.image_url, w.id, profile?.theme))}" alt="${esc(w.caption || "Фото работы")}" data-wi="${k}" draggable="false">`).join("")}</div>
+      <p class="muted" style="font-size:13px;margin:8px 0 12px">Коснитесь фото, чтобы открыть. Удерживайте, чтобы изменить или удалить</p>` : ""}
+      <label for="wfile">Добавить фото</label><input id="wfile" type="file" accept="image/*">
+      <div class="err" id="werr"></div>
+    </div>`;
+  const pg = box.querySelector(".pwgal"), th = profile?.theme;
+  if (pg) { const mm = (typeof mastersCache !== "undefined" && mastersCache.find(x => x.id === me.id)) || profile || {};
+    const use = { targets: photoTargets(mm), useAs: (k, src) => useWorkAs(mm, k, src) };
+    const open = k => workViewer(data, k, th, { menu: (w, closeV) => workMenu(w, th, { ...use, reload: () => { closeV(); renderWorks(); } }) });
+    bindPress(pg, "img[data-wi]", el => open(+el.dataset.wi), el => workMenu(data[+el.dataset.wi], th, { ...use, reload: renderWorks, open: () => open(+el.dataset.wi) })); }
+  box.querySelector("#wfile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const err = box.querySelector("#werr"); err.textContent = "Загружаю…";
+    try { const url = await upload(f, "work"); const { error } = await sb.from("works").insert({ master_id: me.id, image_url: url }); if (error) throw error; renderWorks(); }
+    catch(x){ showErr(err, x); }
+  };
+}
+
+async function renderServices(){
+  const box = app.querySelector("#svc");
+  const { data } = await sb.from("services").select("*").eq("master_id", me.id).order("created_at");
+  box.innerHTML = `
+    <div class="card glass">
+      <h2>Мои услуги</h2>
+      ${(data || []).map(s => `
+        <div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)">
+          <div><b>${esc(s.title)}</b><div class="muted">${s.duration_min ? s.duration_min + " мин · " : ""}${money(s.price)}</div></div>
+          <button class="btn sm danger" data-del="${s.id}">Удалить</button>
+        </div>`).join("") || `<div class="muted">Пока нет услуг</div>`}
+      <label for="st">Название</label><input id="st" placeholder="Например, классический массаж">
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1"><label for="sprice">Цена, ₽</label><input id="sprice" type="number" inputmode="decimal"></div>
+        <div style="flex:1"><label for="sd">Минут</label><input id="sd" type="number" inputmode="numeric"></div>
+      </div>
+      <div class="stack"><button class="btn" id="add">Добавить услугу</button></div>
+      <div class="err" id="serr"></div>
+    </div>`;
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { await sb.from("services").delete().eq("id", b.dataset.del); renderServices(); });
+  box.querySelector("#add").onclick = async () => {
+    const title = box.querySelector("#st").value.trim();
+    if (!title) return box.querySelector("#serr").textContent = "Укажите название";
+    const { error } = await sb.from("services").insert({ master_id: me.id, title, price: box.querySelector("#sprice").value || null, duration_min: box.querySelector("#sd").value || null });
+    if (error) return showErr(box.querySelector("#serr"), error);
+    renderServices();
+  };
+}
+
+/* ---------- Старт ---------- */
+sb.auth.onAuthStateChange((_e, session) => {
+  setTimeout(async () => {
+    const was = me?.id;
+    me = session?.user || null;
+    if (!me){ stopChat(); profile = null; return viewAuth(); }
+    if (was === me.id) return;
+    tabs.hidden = false;
+    await loadProfile();
+    go("masters");
+    const h = location.hash.match(/^#m-(.+)$/);
+    if (h) { await viewMasters(); viewMaster(h[1]); }
+  }, 0);
+});
+</script>
+</body>
+</html>
