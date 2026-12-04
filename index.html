@@ -617,7 +617,7 @@ const sb = supabase.createClient(SB_URL, SB_KEY);
 
 const app = document.getElementById("app");
 const tabs = document.getElementById("tabs");
-let me = null, profile = null, chatChannel = null, feedFilter = {q:"", chip:null};
+let booted = false, me = null, profile = null, chatChannel = null, feedFilter = {q:"", chip:null};
 
 const STATUS = {new:"Новый", confirmed:"Подтверждён", done:"Выполнен", cancelled:"Отменён"};
 /* Сервис для всех профессий. Категории в ленте подстраиваются под интересы человека */
@@ -886,23 +886,34 @@ const scoreLabel = s => s == null ? "Новый мастер" : s >= 3 ? "Отл
 
 function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChannel = null; } }
 
+app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); });
 tabs.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   go(t.dataset.tab);
 });
 function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.tab === tab)); }
 function go(tab){
+  if (!me && tab !== "masters") return needLogin(tab === "orders" ? "Чтобы видеть свои записи и сообщения, войдите или зарегистрируйтесь." : "Чтобы открыть свой кабинет, войдите или зарегистрируйтесь.");
   stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab);
   ({masters:viewMasters, orders:viewOrders, profile:viewProfile})[tab]();
   window.scrollTo(0,0);
 }
 
-/* ---------- Вход / регистрация ---------- */
-function viewAuth(){
-  tabs.hidden = true; app.classList.remove("bleed");
+/* ---------- Вход / регистрация ----------
+   Гость видит ленту и страницы мастеров. Войти просим, только когда он записывается, пишет мастеру
+   или открывает «Заказы» и «Профиль». После входа возвращаем туда, где он был. */
+let afterLogin = null;
+function needLogin(why, back){
+  closeSheet(); document.querySelectorAll(".wview,.wmenu,.wmenu-bg,.sv").forEach(e => e.remove());
+  afterLogin = back || null;
+  viewAuth(why);
+}
+function viewAuth(why){
+  tabs.hidden = true; app.classList.remove("bleed"); window.scrollTo(0, 0);
   app.innerHTML = `
-    <h1 style="margin-top:28px">Мастера рядом</h1>
-    <p class="muted" style="margin:0 0 18px">Массаж, косметология и другие услуги у мастеров вашего района.</p>
+    <button class="linkback" id="authBack">← К мастерам</button>
+    <h1 style="margin-top:12px">${why ? "Войдите или зарегистрируйтесь" : "Мастера рядом"}</h1>
+    <p class="muted" style="margin:0 0 18px">${esc(why || "Массаж, косметология и другие услуги у мастеров вашего района.")}</p>
     <div class="card glass">
       <div class="oauth">
         <button class="ob vk" data-oauth="custom:vk">Войти через ВКонтакте</button>
@@ -918,12 +929,14 @@ function viewAuth(){
     </div>
     <p class="muted">Это тестовая версия. Вводите только выдуманные данные.</p>`;
   const err = app.querySelector("#err");
+  app.querySelector("#authBack").onclick = () => { const b = afterLogin; afterLogin = null; tabs.hidden = false;
+    if (b?.master) { go("masters"); viewMaster(b.master); } else go("masters"); };
   const val = id => app.querySelector("#"+id).value.trim();
   /* вход через ВКонтакте, Яндекс, Google: Supabase открывает окно сервиса и возвращает человека сюда уже вошедшим.
      Google есть в Supabase готовый, ВКонтакте и Яндекс подключаются как свои провайдеры (custom:vk, custom:yandex) */
   app.querySelectorAll("[data-oauth]").forEach(b => b.onclick = async () => {
     err.textContent = "";
-    const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: location.origin + location.pathname } });
+    const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: location.origin + location.pathname + (afterLogin?.master ? "#m-" + afterLogin.master : "") } });
     if (error) showErr(err, error);
   });
   app.querySelector("#login").onclick = async () => {
@@ -954,14 +967,14 @@ async function viewMasters(){
   mastersCache = data;
   // интересы: просмотры страниц (×1) и свои заказы (×3)
   interests = viewsGet();
-  const { data: myOrders } = await sb.from("orders").select("master_id, client_id").eq("client_id", me.id);
+  const { data: myOrders } = me ? await sb.from("orders").select("master_id, client_id").eq("client_id", me.id) : { data: [] };
   (myOrders || []).forEach(o => { const mm = data.find(x => x.id === o.master_id); if (mm) interests[catOf(mm)] = (interests[catOf(mm)] || 0) + 3; });
   const hasInt = Object.values(interests).some(v => v > 0);
   const cats = Object.keys(CATS).filter(k => data.some(m => catOf(m) === k)).sort((a,b) => (interests[b] || 0) - (interests[a] || 0));
   const chips = [...(hasInt ? [["for","Для вас"]] : []), ["all","Все"], ...cats.map(k => [k, CATS[k]])];
   if (!feedFilter.chip || (feedFilter.chip !== "all" && !cats.includes(feedFilter.chip))) feedFilter.chip = "all";
   app.innerHTML = `
-    <div class="row"><h1>Рядом с вами</h1></div>
+    <div class="row"><h1>Рядом с вами</h1>${me ? "" : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
     <div class="muted">${esc(profile?.city || "Ваш район")}</div>
     <div class="search glass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.55"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" placeholder="Что ищете: массаж, ремонт, репетитор…" value="${esc(feedFilter.q)}"></div>
@@ -1037,8 +1050,8 @@ async function viewMaster(id){
   stopChat(); closeSheet();
   const m = mastersCache.find(x => x.id === id); if (!m) return go("masters");
   lastMasterId = m.id;
-  const preview = m.id === me.id && previewAsClient;
-  const t = themeOf(m), th = m.theme || "warm", mine = m.id === me.id && !preview;
+  const preview = m.id === me?.id && previewAsClient;
+  const t = themeOf(m), th = m.theme || "warm", mine = m.id === me?.id && !preview;
   if (!mine && !preview) viewsBump(catOf(m));
   app.classList.add("bleed"); window.scrollTo(0,0);
   try { history.replaceState(null, "", "#m-" + m.id); } catch(e){}
@@ -1174,7 +1187,8 @@ async function viewMaster(id){
     <div class="svc"><div style="flex:1;min-width:0"><div class="t">${esc(s.title)}</div><div class="m">${svcMeta(s)}</div></div>
     ${!mine ? `<button class="btn sm" data-book="${s.id}">Записаться</button>` : ""}</div>`).join("") : `<div class="empty">Услуги ещё не добавлены</div>`;
   const pvNote = () => { const n = app.querySelector("#note"); if (n) n.textContent = "Это просмотр от имени клиента: здесь клиент запишется или задаст вопрос."; closeSheet(); };
-  const bindBook = el => el.querySelectorAll("[data-book]").forEach(b => b.onclick = () => { if (mine) return; if (preview) return pvNote(); closeSheet(); viewBook(m, m.services.find(s => String(s.id) === b.dataset.book)); });
+  const ask = (why) => needLogin(why, { master: m.id });
+  const bindBook = el => el.querySelectorAll("[data-book]").forEach(b => b.onclick = () => { if (mine) return; if (!me) return ask("Чтобы записаться к мастеру, войдите или зарегистрируйтесь. Это займёт минуту."); if (preview) return pvNote(); closeSheet(); viewBook(m, m.services.find(s => String(s.id) === b.dataset.book)); });
   const sheets = {
     prices: () => openSheet(m.show_prices ? "Услуги и цены" : "Услуги", svcList(), bindBook),
     book:   () => openSheet("Выберите услугу", svcList(), bindBook),
@@ -1193,7 +1207,7 @@ async function viewMaster(id){
           };
         }),
   };
-  app.querySelectorAll("[data-sheet]").forEach(b => b.onclick = () => sheets[b.dataset.sheet]());
+  app.querySelectorAll("[data-sheet]").forEach(b => b.onclick = () => (!me && b.dataset.sheet === "consult") ? ask("Чтобы задать вопрос мастеру, войдите или зарегистрируйтесь.") : sheets[b.dataset.sheet]());
   bindBook(app);
   app.querySelector("#sava").onclick = () => {
     if (!stories?.length) return mine ? go("profile") : null;
@@ -1746,6 +1760,11 @@ async function viewProfile(){
   let theme = p.theme || "warm";
   app.innerHTML = `
     <h1 style="margin-bottom:16px">Профиль</h1>
+    ${p.is_master ? "" : `<div class="card glass">
+      <h2 style="margin-top:0">Создайте свою страницу</h2>
+      <p class="muted" style="margin:0 0 12px">Магазин, салон или частный мастер: своя страница с фото, услугами и ценами, которую увидят все на главной.</p>
+      <button class="btn" id="mkShop">Создать свою страницу</button>
+    </div>`}
     ${p.is_master ? `
     <div class="card glass">
       <div class="row"><h2 style="margin:0">Моя страница</h2><button class="btn sm glassy" id="preview">Посмотреть</button></div>
@@ -1768,7 +1787,7 @@ async function viewProfile(){
       <label for="dn">Имя</label><input id="dn" value="${esc(p.display_name)}">
       <label for="ph">Телефон</label><input id="ph" value="${esc(p.phone)}">
       <label for="ct">Город</label><input id="ct" value="${esc(p.city)}">
-      <div class="check"><input type="checkbox" id="ism" ${p.is_master ? "checked" : ""}><label for="ism" style="margin:0;font-size:15px;color:var(--text)">Я мастер, принимаю заказы</label></div>
+      <div class="check"><input type="checkbox" id="ism" ${p.is_master ? "checked" : ""}><label for="ism" style="margin:0;font-size:15px;color:var(--text)">У меня есть своя страница (мастер или магазин)</label></div>
       <div class="stack"><button class="btn" id="save">Сохранить</button></div>
       <div class="err" id="err"></div>
     </div>
@@ -1824,6 +1843,8 @@ async function viewProfile(){
     return true;
   };
   app.querySelector("#save").onclick = async () => { if (await save()) viewProfile(); };
+  const mk = app.querySelector("#mkShop");
+  if (mk) mk.onclick = async () => { app.querySelector("#ism").checked = true; if (await save()) { await viewProfile(); window.scrollTo(0, 0); } };
   const pv = app.querySelector("#preview");
   if (pv) pv.onclick = async () => {
     if (!(await save())) return;
@@ -2075,13 +2096,18 @@ sb.auth.onAuthStateChange((_e, session) => {
   setTimeout(async () => {
     const was = me?.id;
     me = session?.user || null;
-    if (!me){ stopChat(); profile = null; return viewAuth(); }
+    if (!me){
+      stopChat(); profile = null;
+      if (!booted || was) { booted = true; tabs.hidden = false; go("masters"); const h = location.hash.match(/^#m-(.+)$/); if (h) { await viewMasters(); viewMaster(h[1]); } }
+      return;
+    }
     if (was === me.id) return;
-    tabs.hidden = false;
+    booted = true; tabs.hidden = false;
     await loadProfile();
+    const back = afterLogin; afterLogin = null;
     go("masters");
-    const h = location.hash.match(/^#m-(.+)$/);
-    if (h) { await viewMasters(); viewMaster(h[1]); }
+    const h = location.hash.match(/^#m-(.+)$/), mid = back?.master || h?.[1];
+    if (mid) { await viewMasters(); viewMaster(mid); }
   }, 0);
 });
 </script>
