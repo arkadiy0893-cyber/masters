@@ -886,7 +886,7 @@ const scoreLabel = s => s == null ? "Новый мастер" : s >= 3 ? "Отл
 
 function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChannel = null; } }
 
-app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); });
+app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); else if (e.target.closest("#meTop")) go("profile"); });
 tabs.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   go(t.dataset.tab);
@@ -974,7 +974,7 @@ async function viewMasters(){
   const chips = [...(hasInt ? [["for","Для вас"]] : []), ["all","Все"], ...cats.map(k => [k, CATS[k]])];
   if (!feedFilter.chip || (feedFilter.chip !== "all" && !cats.includes(feedFilter.chip))) feedFilter.chip = "all";
   app.innerHTML = `
-    <div class="row"><h1>Рядом с вами${me && profile?.display_name ? ", " + esc(profile.display_name.split(" ")[0]) : ""}</h1>${me ? "" : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
+    <div class="row"><h1>Рядом с вами</h1>${me ? `<button class="btn sm glassy" id="meTop" aria-label="Открыть личный кабинет">${esc((profile?.display_name || "Кабинет").split(" ")[0])}</button>` : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
     <div class="muted">${esc(profile?.city || "Ваш район")}</div>
     <div class="search glass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.55"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" placeholder="Что ищете: массаж, ремонт, репетитор…" value="${esc(feedFilter.q)}"></div>
