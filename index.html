@@ -71,6 +71,10 @@ nav.tabs button.on{background:var(--text);color:var(--bg)}
 .ptile b{display:block;font-size:15px;line-height:1.25}.ptile small{display:block;color:var(--muted);font-size:13px;margin-top:3px;line-height:1.3}
 .ptile .pic{flex:none;color:var(--accent)}
 .ptile:active{transform:scale(.98)}
+.plist{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid var(--glass-border);background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.prow{display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;border-bottom:1px solid var(--glass-border);background:none;font:inherit;font-size:15px;color:var(--text);text-align:left;cursor:pointer}
+.prow:last-child{border-bottom:0}.prow .pic{color:var(--accent);display:flex}.prow>span:last-child{margin-left:auto;color:var(--muted);font-size:20px}
+.psec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:14px 0 8px}
 .ptags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .ptags .chip{margin:0}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -635,7 +639,9 @@ let booted = false, me = null, profile = null, chatChannel = null, feedFilter = 
 
 const STATUS = {new:"Новый", confirmed:"Подтверждён", done:"Выполнен", cancelled:"Отменён"};
 /* Сервис для всех профессий. Категории в ленте подстраиваются под интересы человека */
-const CATS = { beauty:"Красота и здоровье", repair:"Ремонт и строительство", home:"Бытовые услуги", tech:"Ремонт техники и электроники", auto:"Авто", edu:"Обучение", events:"Праздники и фото", moving:"Перевозки", health:"Здоровье", pets:"Животные", other:"Другое" };
+const CATS = { beauty:"Красота и здоровье", repair:"Ремонт и строительство", home:"Бытовые услуги", tech:"Ремонт техники и электроники", auto:"Авто", edu:"Обучение", events:"Праздники и фото", moving:"Перевозки",
+  pets:"Животные", business:"Деловые услуги", it:"IT, сайты и дизайн", garden:"Сад и участок", rent:"Аренда и прокат", security:"Охрана и безопасность", custom:"Изделия на заказ", tourism:"Туризм и экскурсии",
+  health:"Здоровье", other:"Другое" };
 const catOf = m => CATS[m.category] ? m.category : "other";
 function viewsGet(){ try { return JSON.parse(localStorage.getItem("views") || "{}"); } catch(e){ return {}; } }
 function viewsBump(cat){ try { const v = viewsGet(); v[cat] = (v[cat] || 0) + 1; localStorage.setItem("views", JSON.stringify(v)); } catch(e){} }
@@ -651,6 +657,13 @@ const CAT_IC = {
   home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
   tech:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
   moving:'<path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  business:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
+  it:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9.5 8.5 7.5 10l2 1.5M14.5 8.5l2 1.5-2 1.5"/>',
+  garden:'<path d="M12 21V11"/><path d="M12 11C12 7 9 4 5 4c0 4 3 7 7 7zM12 13c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z"/>',
+  rent:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2 2M15 8l2 2"/>',
+  security:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  custom:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+  tourism:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
   pets:'<circle cx="6" cy="11" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="11" r="1.8"/><path d="M12 12c-3 0-5 3.5-5 5.5S9 20 12 19s5 1 5-1.5-2-5.5-5-5.5z"/>',
   other:'<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
 };
@@ -681,6 +694,40 @@ function openDrawer(open){
     const page = g.page, out = g.dx > innerWidth * .3; g = null;
     page.style.transition = "transform .22s ease"; page.style.transform = out ? "translateX(100%)" : "";
     if (out) setTimeout(() => { const b = document.getElementById("back"); b ? b.click() : go("masters"); }, 200);
+  });
+})();
+/* свайпы на остальных экранах (не главная и не страница мастера): слева направо — назад, справа налево — вперёд */
+(() => {
+  let g = null;
+  const blocked = () => document.querySelector(".mp,#feed,.sheet,.dpanel,.wview,.wmenu,.sv,.crop,.adjbar");
+  document.addEventListener("touchstart", e => {
+    if (blocked() || e.target.closest("input,textarea,select,.themes,.chips,.cats,nav.tabs")) return;
+    const t = e.touches[0]; g = { sx: t.clientX, sy: t.clientY, dir: null, dx: 0 };
+  }, { passive:true });
+  document.addEventListener("touchmove", e => {
+    if (!g) return; const t = e.touches[0], dx = t.clientX - g.sx, dy = t.clientY - g.sy;
+    if (!g.dir){
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        g.dir = dx > 0 ? "back" : "fwd";
+        if ((g.dir === "back" && histIdx <= 0) || (g.dir === "fwd" && histIdx >= hist.length - 1)) { g = null; return; }
+      } else if (Math.abs(dy) > 12) { g = null; return; } else return;
+    }
+    g.dx = g.dir === "back" ? Math.max(0, dx) : Math.min(0, dx);
+    app.style.transition = "none"; app.style.transform = `translateX(${g.dx * .9}px)`; app.style.opacity = String(1 - Math.min(.5, Math.abs(g.dx) / innerWidth));
+    if (e.cancelable) e.preventDefault();
+  }, { passive:false });
+  document.addEventListener("touchend", () => {
+    if (!g || !g.dir) { g = null; return; }
+    const dir = g.dir, out = Math.abs(g.dx) > innerWidth * .28; g = null;
+    app.style.transition = "transform .2s ease, opacity .2s ease";
+    if (!out) { app.style.transform = ""; app.style.opacity = ""; return; }
+    app.style.transform = `translateX(${dir === "back" ? "" : "-"}100%)`; app.style.opacity = "0";
+    setTimeout(() => {
+      dir === "back" ? history.back() : history.forward();
+      setTimeout(() => { app.style.transition = "none"; app.style.transform = `translateX(${dir === "back" ? "-" : ""}30%)`;
+        requestAnimationFrame(() => { app.style.transition = "transform .22s ease, opacity .22s ease"; app.style.transform = ""; app.style.opacity = "";
+          setTimeout(() => { app.style.transition = ""; }, 240); }); }, 60);
+    }, 190);
   });
 })();
 /* вперёд: с главной свайп справа налево возвращает к мастеру, у которого только что были */
@@ -1834,10 +1881,40 @@ const SVC_TREE = {
   events: { tags: ["Фотограф", "Видеограф", "Ведущие", "Тамада", "Аниматоры", "Музыканты", "Диджеи", "Оформление праздников", "Шары",
     "Флористика", "Торты на заказ", "Кейтеринг", "Свадьбы", "Дни рождения", "Детские праздники", "Корпоративы", "Выпускные",
     "Аренда площадок", "Прокат костюмов", "Фотозона"] },
+  pets:     { tags: ["Груминг", "Выгул собак", "Передержка животных", "Дрессировка", "Кинолог", "Ветеринар на дом", "Зоотакси", "Стрижка когтей", "Фотосессии питомцев", "Няня для животных"] },
+  business: { tags: ["Юрист", "Бухгалтер", "Переводчик", "Регистрация ИП и ООО", "Налоговые декларации", "Кадровые услуги", "Риелтор", "Страхование", "Маркетинг", "Реклама", "Копирайтинг", "Бизнес-консультации"] },
+  it:       { tags: ["Создание сайтов", "Интернет-магазины", "Дизайн", "Логотипы и фирменный стиль", "SMM и соцсети", "Видеомонтаж", "Настройка рекламы", "Программирование", "1С", "Обработка фото", "Чат-боты", "Мобильные приложения"] },
+  garden:   { tags: ["Садовник", "Покос травы", "Обрезка деревьев", "Спил деревьев", "Вспашка и культивация", "Посадка растений", "Уборка листвы", "Полив и автополив", "Ландшафтный дизайн", "Теплицы", "Уничтожение сорняков"] },
+  rent:     { tags: ["Прокат инструмента", "Аренда спецтехники", "Прокат автомобилей", "Аренда оборудования", "Прокат детских товаров", "Аренда платьев и костюмов", "Аренда звука и света", "Прокат спортинвентаря", "Аренда помещений"] },
+  security: { tags: ["Охрана объектов", "Личная охрана", "Видеонаблюдение", "Сигнализации", "Домофоны", "Вскрытие замков", "Контроль доступа", "Пожарная безопасность"] },
+  custom:   { tags: ["Мебель на заказ", "Пошив на заказ", "3D-печать", "Гравировка", "Изделия из дерева", "Художественная ковка", "Вязание", "Сувениры и подарки", "Печать на одежде", "Ювелирные изделия на заказ", "Картины и портреты"] },
+  tourism:  { tags: ["Экскурсии", "Гиды", "Рыбалка", "Охота", "Турпоходы", "Организация туров", "Прогулки на лодках", "Конные прогулки", "Аренда домов для отдыха"] },
   moving: { tags: ["Грузоперевозки", "Квартирные переезды", "Офисные переезды", "Грузчики", "Перевозка мебели", "Перевозка пианино",
     "Вывоз строительного мусора", "Доставка стройматериалов", "Междугородние перевозки", "Перевозка животных", "Пассажирские перевозки",
     "Такси и трансфер", "Курьерская доставка", "Эвакуатор", "Спецтехника", "Хранение вещей"] },
 };
+/* популярные теги: показываются первыми, отдельно от полного списка по алфавиту */
+const POP_TAGS = {
+  "beauty/krasota": ["Маникюр", "Педикюр", "Женские стрижки", "Мужские стрижки", "Окрашивание волос", "Брови", "Наращивание ресниц", "Косметология"],
+  "beauty/zdorovie": ["Психолог", "Лечебный массаж", "Персональный тренер", "Йога", "Логопед", "Диетолог и нутрициолог"],
+  "repair/remont": ["Сантехника", "Электрика", "Муж на час", "Ремонт квартир под ключ", "Плитка", "Сборка мебели", "Натяжные потолки", "Кондиционеры"],
+  "repair/stroy": ["Фундаменты", "Строительство домов", "Кровля", "Заборы", "Бани и сауны", "Септики и канализация", "Скважины и колодцы", "Тротуарная плитка"],
+  "home": ["Уборка квартир и домов", "Генеральная уборка", "Мойка окон", "Химчистка мебели и ковров", "Няни", "Ремонт обуви", "Изготовление ключей", "Выгул собак"],
+  "tech": ["Телефоны", "Компьютеры", "Ноутбуки", "Стиральные машины", "Холодильники", "Телевизоры", "Микроволновки", "Кондиционеры и сплит-системы"],
+  "auto": ["Ремонт авто", "Шиномонтаж", "Диагностика", "Мойка", "Кузовной ремонт", "Автоэлектрик", "Эвакуатор", "Замена масла"],
+  "edu": ["Репетиторы", "Подготовка к ЕГЭ и ОГЭ", "Английский язык", "Математика", "Начальная школа", "Музыка", "Программирование", "Подготовка к школе"],
+  "events": ["Фотограф", "Ведущие", "Аниматоры", "Торты на заказ", "Шары", "Оформление праздников", "Видеограф", "Детские праздники"],
+  "pets": ["Груминг", "Выгул собак", "Передержка животных", "Дрессировка", "Ветеринар на дом", "Зоотакси"],
+  "business": ["Юрист", "Бухгалтер", "Переводчик", "Риелтор", "Регистрация ИП и ООО", "Налоговые декларации"],
+  "it": ["Создание сайтов", "Дизайн", "SMM и соцсети", "Видеомонтаж", "Настройка рекламы", "Логотипы и фирменный стиль"],
+  "garden": ["Покос травы", "Садовник", "Обрезка деревьев", "Спил деревьев", "Уборка листвы", "Ландшафтный дизайн"],
+  "rent": ["Прокат инструмента", "Аренда спецтехники", "Прокат автомобилей", "Аренда оборудования"],
+  "security": ["Видеонаблюдение", "Сигнализации", "Домофоны", "Вскрытие замков"],
+  "custom": ["Мебель на заказ", "Пошив на заказ", "Сувениры и подарки", "3D-печать", "Гравировка"],
+  "tourism": ["Экскурсии", "Гиды", "Рыбалка", "Турпоходы"],
+  "moving": ["Грузоперевозки", "Квартирные переезды", "Грузчики", "Перевозка мебели", "Вывоз строительного мусора", "Эвакуатор", "Курьерская доставка", "Междугородние перевозки"],
+};
+const POP_SPHERES = ["beauty", "repair", "home", "tech", "auto", "moving"];
 let post = { title: "", cat: null, sub: null, tags: [] };
 function viewPost(step = "start"){
   remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
@@ -1854,14 +1931,20 @@ function viewPost(step = "start"){
   else if (step === "goods") h = back("sphere") + `<h1>Товары</h1><div class="card glass muted">Раздел товаров сделаем следующим шагом. Пока можно разместить услуги.</div>`;
   else if (step === "services") h = back("sphere") + `<h1>Услуга</h1>
       <input id="ptitle" placeholder="Введите название" value="${esc(post.title)}" maxlength="80" style="margin-bottom:16px">
-      <div class="ptiles">${Object.keys(SVC_TREE).map(k => tile(k, CATS[k], "", catIcon(k))).join("")}</div>`;
+      <div class="psec">Популярные</div>
+      <div class="ptiles">${POP_SPHERES.map(k => tile(k, CATS[k], "", catIcon(k))).join("")}</div>
+      <div class="psec">Все по алфавиту</div>
+      <div class="plist">${Object.keys(SVC_TREE).sort((a, b) => CATS[a].localeCompare(CATS[b], "ru")).map(k => `<button class="prow" data-pick="${k}"><span class="pic">${catIcon(k).replace('width="28" height="28"', 'width="22" height="22"')}</span>${esc(CATS[k])}<span aria-hidden="true">›</span></button>`).join("")}</div>`;
   else if (step === "subs") h = back("services") + `<h1>${esc(CATS[post.cat])}</h1><div class="ptiles">${Object.entries(node.subs).map(([k, s]) => tile(k, s.name, s.hint)).join("")}</div>`;
   else if (step === "tags") {
     const all = [...new Set([...(leaf?.tags || []), ...post.tags])].sort((a, b) => a.localeCompare(b, "ru"));
     h = back(node?.subs ? "subs" : "services") + `<h1>${esc(node?.subs ? leaf.name : CATS[post.cat])}</h1>
       <p class="muted" style="margin:0 0 12px">Отметьте всё, чем занимаетесь. Вашу страницу найдут в каждом отмеченном разделе.</p>
-      ${all.length > 10 ? `<input id="pfind" placeholder="Найти: например, маникюр" style="margin:0 0 12px">` : ""}
-      <div class="ptags">${all.map(t => `<button class="chip ${post.tags.includes(t) ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+      ${(() => { const chip = t => `<button class="chip ${post.tags.includes(t) ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`;
+        const pop = (POP_TAGS[post.cat + (node?.subs ? "/" + post.sub : "")] || []).filter(t => all.includes(t));
+        return (pop.length ? `<div class="psec">Популярные</div><div class="ptags">${pop.map(chip).join("")}</div><div class="psec">Все по алфавиту</div>` : "")
+          + (all.length > 10 ? `<input id="pfind" placeholder="Найти: например, ${esc((pop[0] || all[0]).toLowerCase())}" style="margin:0 0 12px">` : "")
+          + `<div class="ptags" id="palpha">${all.map(chip).join("")}</div>`; })()}
       <div class="row" style="gap:8px;margin:14px 0"><input id="ptag" placeholder="Свой вариант" maxlength="40" style="flex:1;margin:0"><button class="btn sm glassy" id="paddtag">Добавить</button></div>
       <button class="btn" id="pnext" ${post.tags.length ? "" : "disabled"}>Далее</button>
       <div class="err" id="perr"></div>`;
@@ -1879,10 +1962,11 @@ function viewPost(step = "start"){
   });
   app.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => {
     const t = b.dataset.tag, i = post.tags.indexOf(t); i < 0 ? post.tags.push(t) : post.tags.splice(i, 1);
-    b.classList.toggle("on", i < 0); app.querySelector("#pnext").disabled = !post.tags.length; });
+    app.querySelectorAll("[data-tag]").forEach(x => { if (x.dataset.tag === t) x.classList.toggle("on", i < 0); });
+    app.querySelector("#pnext").disabled = !post.tags.length; });
   const pf = app.querySelector("#pfind");
   if (pf) pf.oninput = () => { const q = pf.value.trim().toLowerCase();
-    app.querySelectorAll("[data-tag]").forEach(b => b.hidden = q && !b.dataset.tag.toLowerCase().includes(q) && !b.classList.contains("on")); };
+    app.querySelectorAll("#palpha [data-tag]").forEach(b => b.hidden = q && !b.dataset.tag.toLowerCase().includes(q) && !b.classList.contains("on")); };
   const add = app.querySelector("#paddtag");
   if (add) add.onclick = () => { const v = app.querySelector("#ptag").value.trim().replace(/\s+/g, " "); if (!v) return;
     if (!post.tags.includes(v)) post.tags.push(v); viewPost("tags"); };
