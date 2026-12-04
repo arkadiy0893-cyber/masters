@@ -435,8 +435,8 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .dpanel .phrow{display:flex;align-items:center;gap:12px;padding:6px 8px;margin:0;border-radius:14px;background:rgba(255,255,255,.08);cursor:pointer;color:#fff;letter-spacing:0}
 .mp .editpill[hidden]{display:none}
 .dpanel .phrow img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
-.dpanel .phava{width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;background:#2a2624}
-.dpanel .phava img{width:100%;height:100%;border-radius:0;display:block}
+.dpanel .phrow .phava{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#2a2624;position:relative}
+.dpanel .phrow .phava img{width:100%;height:100%;border-radius:0;display:block}
 .dpanel .phrow span{flex:1 1 60%;min-width:0;font-size:14px}
 .dpanel .phrow{flex-wrap:wrap;row-gap:8px}.dpanel .phrow b{white-space:nowrap}.dpanel .phrow span+b{margin-left:56px}
 .dpanel .phrow b{font-size:13px;padding:6px 12px;border-radius:999px;background:#fff;color:#1d1a18}
@@ -633,6 +633,13 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 /* страница мастера не прокручивается целиком: вертикальный свайп по фону листает слайды, по рамке — её содержимое */
 main.bleed{padding-bottom:0}
 html:has(.mp),body:has(.mp){overflow:hidden;overscroll-behavior:none}
+body:has(.mp.own) nav.tabs [data-tab="profile"]{display:none}
+nav.tabs .navedit{display:none}
+body:has(.mp.own) nav.tabs .navedit{display:block}
+.mp.own .topbar #edit{display:none}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60;width:42px;height:42px;margin-left:-21px;border-radius:50%;background:rgba(255,255,255,.92);color:#1d1a18;display:grid;place-items:center;font-size:22px;box-shadow:0 4px 18px rgba(0,0,0,.25);transform:translateY(-70px);pointer-events:none}
+.ptr.go{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{rotate:360deg}}
 .mp .slides{touch-action:pan-x}
 .mp .pbody,.mp .acts .bwrap .blist{touch-action:pan-x pan-y}
 </style>
@@ -642,7 +649,7 @@ html:has(.mp),body:has(.mp){overflow:hidden;overscroll-behavior:none}
 <nav class="tabs glass" id="tabs" hidden>
   <button data-tab="masters">Главная</button>
   <button data-tab="mine" class="plus" aria-label="Моя страница: создать или настроить">＋</button>
-  <button data-tab="profile">Профиль</button>
+  <button data-tab="profile">Профиль</button><button data-tab="edit" class="navedit">Настроить</button>
 </nav>
 
 <script>
@@ -967,9 +974,10 @@ const scoreLabel = s => s == null ? "Новый мастер" : s >= 3 ? "Отл
 
 function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChannel = null; } }
 
-app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); else if (e.target.closest("#meTop")) profile?.is_master ? openMyPage() : go("profile"); });
+app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); else if (e.target.closest("#meTop")) openMyPage(); });
 tabs.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.tab === "edit") { const b = document.querySelector("#edit"); if (b) b.click(); return; }
   go(t.dataset.tab);
 });
 function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.tab === tab)); }
@@ -994,9 +1002,11 @@ const goBack = fallback => { if (histIdx > 0) history.back(); else fallback(); }
 function go(tab){
   if (!me && tab !== "masters") return needLogin(tab === "orders" ? "Чтобы видеть свои записи и сообщения, войдите или зарегистрируйтесь."
     : tab === "mine" ? "Чтобы создать свою страницу мастера или магазина, войдите или зарегистрируйтесь." : "Чтобы открыть свой кабинет, войдите или зарегистрируйтесь.");
+  /* «Профиль» — сразу своя страница (у клиента тоже, просто без прайса); личные данные — «Настроить дизайн» → «Личные данные и выход» */
+  if (tab === "profile") return openMyPage();
   remember("tab:" + tab, () => go(tab)); tabs.hidden = false;
-  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" ? "profile" : tab === "page" ? "mine" : tab);
-  ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), mine:() => viewPost("start"), page:() => viewProfile("page")})[tab]();
+  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" || tab === "me" ? "profile" : tab === "page" ? "mine" : tab);
+  ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), me: () => viewProfile("me"), mine:() => viewPost("start"), page:() => viewProfile("page")})[tab]();
   window.scrollTo(0,0);
 }
 
@@ -1149,9 +1159,10 @@ const DEFAULT_SLIDES = [{type:"main"},{type:"prices"},{type:"about"},{type:"work
 const slideBg = (m, sl, i) => sl.image_url || (i === 0 ? coverOf(m) : roomArt(m.id + "-" + i + sl.type, m.theme || "warm"));
 
 async function viewMaster(id){
-  remember("m:" + id, () => viewMaster(id), location.pathname + "#m-" + id); tabs.hidden = false;
+  const own = me && id === me.id;
+  remember("m:" + id, () => own ? openMyPage() : viewMaster(id), location.pathname + "#m-" + id); tabs.hidden = false;
   stopChat(); closeSheet();
-  const m = mastersCache.find(x => x.id === id); if (!m) return go("masters");
+  const m = mastersCache.find(x => x.id === id); if (!m) return own ? openMyPage() : go("masters");
   lastMasterId = m.id;
   const preview = m.id === me?.id && previewAsClient;
   const t = themeOf(m), th = m.theme || "warm", mine = m.id === me?.id && !preview;
@@ -1211,9 +1222,9 @@ async function viewMaster(id){
     return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bgb" style="background-image:url('${slideBg(m, sl, i)}')"></div><div class="bg" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
   };
   app.innerHTML = `
-    <div class="mp" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
+    <div class="mp${mine ? " own" : ""}" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
       <div class="slides" id="slides" tabindex="0">${slides.map(slideHtml).join("")}</div>
-      <div class="topbar"><div class="lft"><button class="round on-img" id="back" aria-label="Назад">←</button></div>${mine ? `<button class="editpill" id="edit">${IC.edit} Настроить дизайн</button>` : preview ? `<button class="editpill" id="exitpv">✕ Выйти из просмотра</button>` : ""}</div>
+      <div class="topbar"><div class="lft"><button class="round on-img" id="back" aria-label="Назад">←</button></div>${mine ? `<button class="editpill" id="edit">${IC.edit} Настроить</button>` : preview ? `<button class="editpill" id="exitpv">✕ Выйти из просмотра</button>` : ""}</div>
       ${slides.length > 1 ? `<div class="dots on-img">${slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
     </div>`;
   if (D.layout) applyLayout(app.querySelector(".menu.first"), D.layout);
@@ -1350,7 +1361,7 @@ const DESIGN_OPTS = {
 const PAL = ["#ffffff","#f3e2c7","#ffd6a5","#ffadad","#ff6b6b","#e63946","#ff9f1c","#ffd60a","#b5e48c","#52b788","#2d6a4f","#90e0ef","#00b4d8","#0077b6","#3a0ca3","#7209b7","#cdb4db","#f72585","#8d6e63","#6d4c41","#9e9e9e","#495057","#1d1a18","#000000"];
 const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, "0"); return "#" + f(0) + f(8) + f(4); };
-const D_TABS = [["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"]];
+const D_TABS = [["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"],["me","Личные данные и выход","☺"]];
 let dTab = null, nSub = "color", tEl = null;
 const NAME_FONTS = [["","Обычный","system-ui,sans-serif"],["Montserrat","Montserrat","Montserrat,sans-serif"],["Playfair","Playfair","'Playfair Display',Georgia,serif"],["Lora","Lora","Lora,Georgia,serif"],["Comfortaa","Comfortaa","Comfortaa,sans-serif"],["Oswald","Oswald","Oswald,sans-serif"],["Philosopher","Philosopher","Philosopher,sans-serif"],["Rubik","Rubik","Rubik,sans-serif"],["Caveat","Caveat","Caveat,cursive"],["Marck","Marck Script","'Marck Script',cursive"]];
 const nameFont = k => (NAME_FONTS.find(f => f[0] === k) || NAME_FONTS[0])[2];
@@ -1463,7 +1474,7 @@ function designSheet(m, D, slides){
       <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
       <div class="dact"><button class="btn" id="dsave">Сохранить</button><button class="btn ghost2" id="dview">Как клиент</button><button class="btn ghost2" id="dmore">Все настройки</button></div>
       <div class="note" id="dnote"></div>`;
-    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "info") return toInfo(); dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
+    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "info") return toInfo(); if (b.dataset.tab === "me") return toInfo("me"); dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
     dp.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setColor(curColorKey(), b.dataset.c); dp.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); dp.querySelectorAll('[data-k="oc"]').forEach(x => x.classList.remove("on")); });
     const hue = dp.querySelector(".hue"), lig = dp.querySelector(".lig");
     if (hue){
@@ -1545,10 +1556,10 @@ function designSheet(m, D, slides){
     dp.querySelector("#dmore").onclick = () => toInfo();
     dp.querySelector("#dview").onclick = () => { m.design = { ...D }; previewAsClient = true; viewMaster(m.id); };
     /* к настройкам страницы (описание, услуги, работы, слайды): дизайн сначала сохраняем, чтобы ничего не пропало */
-    async function toInfo(){
+    async function toInfo(dest){
       m.design = { ...D };
       await sb.from("profiles").update({ design: m.design, theme: m.theme, avatar_url: m.avatar_url || null, cover_url: m.cover_url || null, slides }).eq("id", me.id);
-      close(); go("page");
+      close(); go(dest || "page");
     }
     dp.querySelector("#dsave").onclick = async () => {
       m.design = { ...D };
@@ -2058,7 +2069,7 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
 /* «Моя страница»: сразу сама страница, как её видят клиенты; настройки — через «Настроить дизайн» */
 async function openMyPage(){
-  if (!me) return;
+  if (!me) return; setTab("profile");
   /* сразу показываем свою страницу из того, что уже знаем; свежие данные — следом */
   const cached = mastersCache.find(x => x.id === me.id);
   if (cached) { viewMaster(me.id); }
@@ -2074,7 +2085,7 @@ async function openMyPage(){
 
 /* mode "me" — «Профиль»: личные данные; mode "page" — «＋»: своя страница мастера или магазина */
 async function viewProfile(mode = "me", init = null){
-  remember("tab:" + (mode === "page" ? "page" : "profile"), () => viewProfile(mode, init)); tabs.hidden = false;
+  remember("tab:" + (mode === "page" ? "page" : "me"), () => viewProfile(mode, init)); tabs.hidden = false;
   await loadProfile();
   const p = profile || {}, pg = mode === "page";
   if (pg) setTab("mine");
@@ -2253,6 +2264,23 @@ async function renderStories(){
     catch(x){ showErr(err, x); }
   };
 }
+
+/* ===== Потянуть вниз — обновить (на странице мастера своё, потому что там прокрутка браузера выключена) ===== */
+(() => {
+  let s = null, el = null;
+  const busy = () => document.querySelector(".dpanel:not([hidden]),.adjbar,.crop,.sv,.wview,.wmenu,.sheet") || document.querySelector(".mp.bgedit,.mp.pick");
+  const scrolledUp = t => { for (let n = t; n && n !== document.body; n = n.parentElement) { if (n.scrollTop > 0 && n.scrollHeight > n.clientHeight) return true; } return false; };
+  document.addEventListener("touchstart", e => { const mp = document.querySelector(".mp");
+    if (!mp || mp.dataset.dir === "v" || e.touches.length > 1 || busy() || scrolledUp(e.target)) { s = null; return; }
+    s = { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 }; }, { passive: true });
+  document.addEventListener("touchmove", e => { if (!s) return; const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (dy < 10 || Math.abs(dx) > dy) { if (Math.abs(dx) > 12 || dy < -10) { s = null; el && (el.style.transform = "translateY(-70px)"); } return; }
+    if (!el) { el = document.createElement("div"); el.className = "ptr"; el.textContent = "↻"; document.body.appendChild(el); }
+    s.d = dy; const k = Math.min(dy, 140); el.style.transform = `translateY(${k * .7 - 70}px) rotate(${dy * 2}deg)`; el.style.opacity = Math.min(1, dy / 90); }, { passive: true });
+  document.addEventListener("touchend", () => { if (!s || !el) { s = null; return; } const ok = s.d > 110; s = null;
+    if (ok) { el.style.transform = "translateY(28px)"; el.classList.add("go"); setTimeout(() => location.reload(), 150); }
+    else { el.style.transform = "translateY(-70px)"; } });
+})();
 
 /* ===== Фото работ: просмотр на весь экран и меню мастера ===== */
 /* касание — onTap, удержание ~0,5 с без движения — onHold. Сдвинули палец — это прокрутка, ничего не делаем */
@@ -2445,15 +2473,15 @@ sb.auth.onAuthStateChange((_e, session) => {
     me = session?.user || null;
     if (!me){
       stopChat(); profile = null;
-      if (!booted || was) { booted = true; tabs.hidden = false; go("masters"); const h = location.hash.match(/^#m-(.+)$/); if (h) { await viewMasters(); viewMaster(h[1]); } }
+      if (!booted || was) { booted = true; tabs.hidden = false; const h = location.hash.match(/^#m-(.+)$/); go("masters"); if (h) { await viewMasters(); viewMaster(h[1]); } }
       return;
     }
     if (was === me.id) return;
     booted = true; tabs.hidden = false;
     await loadProfile();
     const back = afterLogin; afterLogin = null;
-    go("masters");
     const h = location.hash.match(/^#m-(.+)$/), mid = back?.master || h?.[1];
+    go("masters");
     if (mid) { await viewMasters(); viewMaster(mid); }
   }, 0);
 });
