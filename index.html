@@ -646,6 +646,8 @@ body:has(.mp.own) nav.tabs .navedit{display:block}
 </head>
 <body>
 <main id="app"><p class="muted">Загрузка…</p></main>
+<script>/* открыли по ссылке на страницу или обновили её — сразу тёмный фон страницы, а не «Загрузка» */
+if (/^#m-/.test(location.hash)) { const a = document.getElementById("app"); a.classList.add("bleed"); a.innerHTML = '<div class="mpwait" style="background:#1d1a18"></div>'; }</script>
 <nav class="tabs glass" id="tabs" hidden>
   <button data-tab="masters">Главная</button>
   <button data-tab="mine" class="plus" aria-label="Моя страница: создать или настроить">＋</button>
@@ -2067,6 +2069,18 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
   if (i < 0) i = n.indexOf(q);
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
+/* открыли сайт по ссылке на страницу (или обновили её): сразу эта страница, без мелькания ленты.
+   Лента остаётся шагом «назад». */
+async function openFromHash(id){
+  remember("tab:masters", () => go("masters"));
+  if (me && id === me.id) return openMyPage();
+  stopChat(); closeSheet(); app.classList.add("bleed"); window.scrollTo(0, 0);
+  app.innerHTML = `<div class="mpwait" style="background:#1d1a18"></div>`;
+  const { data } = await sb.from("profiles").select("id, display_name, city, specialty, category, bio, avatar_url, cover_url, theme, design, slides, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)").eq("id", id).single();
+  if (!data) return go("masters");
+  mastersCache = [data, ...mastersCache.filter(x => x.id !== id)];
+  viewMaster(id);
+}
 /* «Моя страница»: сразу сама страница, как её видят клиенты; настройки — через «Настроить дизайн» */
 async function openMyPage(){
   if (!me) return; setTab("profile");
@@ -2473,7 +2487,7 @@ sb.auth.onAuthStateChange((_e, session) => {
     me = session?.user || null;
     if (!me){
       stopChat(); profile = null;
-      if (!booted || was) { booted = true; tabs.hidden = false; const h = location.hash.match(/^#m-(.+)$/); go("masters"); if (h) { await viewMasters(); viewMaster(h[1]); } }
+      if (!booted || was) { booted = true; tabs.hidden = false; const h = location.hash.match(/^#m-(.+)$/); if (h && !was) openFromHash(h[1]); else go("masters"); }
       return;
     }
     if (was === me.id) return;
@@ -2481,8 +2495,7 @@ sb.auth.onAuthStateChange((_e, session) => {
     await loadProfile();
     const back = afterLogin; afterLogin = null;
     const h = location.hash.match(/^#m-(.+)$/), mid = back?.master || h?.[1];
-    go("masters");
-    if (mid) { await viewMasters(); viewMaster(mid); }
+    if (mid) openFromHash(mid); else go("masters");
   }, 0);
 });
 </script>
