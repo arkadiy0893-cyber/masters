@@ -92,6 +92,13 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .mp .pmenu button{flex:none;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.25);color:#fff;border-radius:var(--r-btn,0);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .mp .pmenu button.on{background:#fff;color:#1d1a18;border-color:#fff}
 .mp .svc a{color:inherit;opacity:.85}
+.mp .ubtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.mp .ubtns .mb{width:100%;justify-content:center}
+.mp.noava .storyava{display:none}
+.mp .subpg{position:absolute;inset:0;z-index:8;animation:subin .22s ease}
+.mp .subpg>.slide{width:100%;height:100%}
+.mp .subpg .subx{position:absolute;z-index:3;top:calc(max(12px,env(safe-area-inset-top)) + 4px);left:12px}
+@keyframes subin{from{transform:translateX(40px);opacity:0}}
 .mp .plink{display:flex;justify-content:center;text-decoration:none;margin-top:8px}
 .mp .pvid{position:relative;display:flex;align-items:center;justify-content:center;min-height:120px;margin-top:8px;border-radius:var(--r-box,0);overflow:hidden;background:rgba(0,0,0,.35);color:#fff;text-decoration:none;font-weight:600}
 .mp .pvid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}
@@ -104,6 +111,12 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .pgbtn button{width:34px;height:34px;border-radius:50%;border:1px solid var(--glass-border);background:var(--glass);color:inherit;cursor:pointer}
 .pgbtn button:disabled{opacity:.35}
 .pgf input,.pgf textarea{margin-top:8px}
+.pgbrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.pgbrow input,.pgbrow select{flex:1 1 140px;min-width:0;margin:0}
+.pgx{width:34px;height:34px;border-radius:50%;border:1px solid var(--glass-border);background:var(--glass);color:inherit;cursor:pointer;flex:none}
+.pgb .chip{margin-top:8px}
+.pgsub{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.pgsub input{width:auto;margin:0}
 .cgal{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .cgal span{position:relative}
 .cgal img{width:72px;height:90px;object-fit:cover;display:block}
@@ -1253,6 +1266,9 @@ async function viewMaster(id){
   /* обычный пользователь (ещё нет объявлений): только главная страница; мастером становится, разместив объявление */
   const basic = mine && !profile?.is_master;
   if (basic) slides = [{ type: "main" }];
+  /* скрытые страницы (sub) не листаются и не видны в меню — их открывают кнопки мастера */
+  const vis = slides.filter(x => !x.sub);
+  const ubtns = sl => (sl.buttons || []).filter(b => b.label).length ? `<div class="ubtns">${sl.buttons.filter(b => b.label).map(b => `<button class="mb on-img" data-pgo="${esc(b.go || "")}"><span class="tx">${esc(b.label)}</span></button>`).join("")}</div>` : "";
   if (slides[0]?.type !== "main") slides = [{type:"main"}, ...slides.filter(x => x.type !== "main")];
   const svcMeta = s => [s.duration_min ? s.duration_min + " мин" : "", m.show_prices ? money(s.price) : ""].filter(Boolean).join(" · ");
   const board = title => m.services.length ? `<div class="board">${title ? `<div class="bt"><span class="tx">${title}</span></div>` : ""}<div class="blist">${m.services.map(s =>
@@ -1279,7 +1295,8 @@ async function viewMaster(id){
         ${D.services === "board" ? `<div class="on-img bwrap" data-b="svc">${board(m.show_prices ? "Услуги и цены" : "Услуги")}</div>` : ""}
         ${feedItems.filter(x => x.id === m.id && x._lid).length > 1 ? `<button class="mb on-img" id="hisList" data-b="svc">${IC.img} <span class="tx">Объявления · ${feedItems.filter(x => x.id === m.id && x._lid).length}</span></button>` : ""}`}
       </div>
-      ${slides.length > 1 ? `<div class="hint">Листайте →</div>` : ""}
+      ${ubtns(sl)}
+      ${vis.length > 1 ? `<div class="hint">Листайте →</div>` : ""}
       <div class="note" id="note"></div>`;
     else if (sl.type === "prices") inner = `<h2 class="st">${esc(sl.title || (m.show_prices ? "Прайс-лист" : "Услуги"))}</h2>${board("")}`;
     else if (sl.type === "about") inner = `<h2 class="st">${esc(sl.title || "О мастере")}</h2>
@@ -1305,7 +1322,8 @@ async function viewMaster(id){
     else if (sl.type === "reviews") inner = `<h2 class="st">${esc(pageTitle(sl))}</h2><div class="empty">Отзывы появятся после первых записей через сайт.</div>`;
     else if (sl.type === "certs") { const C = (sl.images || []).filter(x => httpsOnly(x.url) || /^data:|^blob:/.test(x.url || ""));
       inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>${C.length ? `<div class="gal">${C.map((x, k) => `<img src="${esc(x.url)}" alt="Сертификат" data-ci="${i}:${k}" draggable="false">`).join("")}</div>` : `<div class="empty">Сертификатов пока нет</div>`}`; }
-    const shareHere = sl.type === "about" || (!slides.some(x => x.type === "about") && i === slides.length - 1 && i > 0);
+    if (sl.type !== "main") inner += ubtns(sl);
+    const shareHere = !sl.sub && (sl.type === "about" || (!vis.some(x => x.type === "about") && i === vis.length - 1 && i > 0));
     if (shareHere) inner += `<button class="mb share-btn" data-share>${IC.share} Поделиться профилем</button><div class="note share-note"></div>`;
     let body;
     if (sl.type === "main") body = `<div class="menu first">${inner}</div>`;
@@ -1316,11 +1334,11 @@ async function viewMaster(id){
     return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bgb" style="background-image:url('${slideBg(m, sl, i)}')"></div><div class="bg" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
   };
   app.innerHTML = `
-    <div class="mp${mine ? " own" : ""}" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
-      <div class="slides" id="slides" tabindex="0">${slides.map(slideHtml).join("")}</div>
+    <div class="mp${mine ? " own" : ""}${slides[0]?.hideAva ? " noava" : ""}" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
+      <div class="slides" id="slides" tabindex="0">${vis.map(sl => slideHtml(sl, slides.indexOf(sl))).join("")}</div>
       <div class="topbar"><div class="lft"><button class="round on-img" id="back" aria-label="Назад">←</button></div>${mine ? `<button class="editpill" id="edit">${IC.edit} Настроить</button>` : preview ? `<button class="editpill" id="exitpv">✕ Выйти из просмотра</button>` : ""}</div>
-      ${slides.length > 1 ? `<nav class="pmenu" aria-label="Страницы">${slides.map((sl, i) => `<button class="${i ? "" : "on"}" data-go="${i}">${esc(pageTitle(sl, m))}</button>`).join("")}</nav>` : ""}
-      ${slides.length > 1 ? `<div class="dots on-img">${slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
+      ${vis.length > 1 ? `<nav class="pmenu" aria-label="Страницы">${vis.map((sl, i) => `<button class="${i ? "" : "on"}" data-go="${i}">${esc(pageTitle(sl, m))}</button>`).join("")}</nav>` : ""}
+      ${vis.length > 1 ? `<div class="dots on-img">${vis.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
     </div>`;
   if (D.layout) applyLayout(app.querySelector(".menu.first"), D.layout);
   // жест, начатый внутри прокручиваемого списка, до отрыва пальца остаётся в этом списке
@@ -1335,6 +1353,19 @@ async function viewMaster(id){
   track.addEventListener("scroll", () => { const i = curIdx(); lastSlide[m.id] = i; dots.forEach((d, k) => d.classList.toggle("on", k === i));
     pms.forEach((b, k) => { const on = k === i; if (on !== b.classList.contains("on")) { b.classList.toggle("on", on); if (on) b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } }); }, { passive:true });
   pms.forEach(b => b.onclick = () => { const i = +b.dataset.go; if (page.dataset.dir === "v") track.scrollTo({ top: i * track.clientHeight, behavior: "smooth" }); else track.scrollTo({ left: i * track.clientWidth, behavior: "smooth" }); });
+  /* кнопки мастера: на другую страницу, на скрытую страницу, «назад» или на сайт */
+  const navStack = [];
+  const goIdx = i => { if (page.dataset.dir === "v") track.scrollTo({ top: i * track.clientHeight, behavior: "smooth" }); else track.scrollTo({ left: i * track.clientWidth, behavior: "smooth" }); };
+  const openSub = sl => { const ov = document.createElement("div"); ov.className = "subpg";
+    ov.innerHTML = `<button class="round on-img subx" aria-label="Назад">←</button>` + slideHtml(sl, slides.indexOf(sl));
+    page.appendChild(ov); navStack.push(ov); ov.querySelector(".subx").onclick = () => { ov.remove(); navStack.splice(navStack.indexOf(ov), 1); }; };
+  page.addEventListener("click", e => { const b = e.target.closest("[data-pgo]"); if (!b || page.classList.contains("arrange") || page.classList.contains("pick")) return;
+    const g = b.dataset.pgo;
+    if (g === "back") { const top = navStack.pop(); if (top && top.nodeType) top.remove(); else if (typeof top === "number") goIdx(top); else goIdx(0); return; }
+    if (/^https:\/\//i.test(g)) { const a = document.createElement("a"); a.href = g; a.target = "_blank"; a.rel = "noopener"; a.click(); return; }
+    const sl = slides.find(x => x.id === g); if (!sl) return;
+    if (sl.sub) return openSub(sl);
+    const vi = vis.indexOf(sl); if (vi >= 0) { navStack.push(curIdx()); goIdx(vi); } });
   app.querySelectorAll("[data-ci]").forEach(im => im.onclick = () => { const [si, k] = im.dataset.ci.split(":").map(Number);
     workViewer((slides[si].images || []).map((x, n) => ({ id: "c" + n, image_url: x.url })), k, th); });
   /* фото работ: касание — на весь экран (клиенту и мастеру), удержание — меню мастера */
@@ -2311,6 +2342,18 @@ async function viewPages(){
   remember("tab:pages", () => viewPages()); tabs.hidden = false; app.classList.remove("bleed"); window.scrollTo(0, 0); setTab("profile");
   let slides = JSON.parse(JSON.stringify(profile.slides?.length ? profile.slides : DEFAULT_SLIDES)).filter(x => SLIDE_TYPES[x.type]);
   if (slides[0]?.type !== "main") slides = [{ type: "main" }, ...slides.filter(x => x.type !== "main")];
+  const newId = () => "p" + Math.random().toString(36).slice(2, 8);
+  slides.forEach(x => { if (!x.id) x.id = newId(); });
+  /* кнопки на странице: ведут на другую страницу, на скрытую, «назад» или на сайт */
+  const btnEd = (sl, i) => `<div class="pgb"><div class="sub2" style="margin-top:10px">Кнопки на этой странице</div>
+    ${(sl.buttons || []).map((b, k) => { const isUrl = /^https:/.test(b.go || "") || b.go === "url";
+      return `<div class="pgbrow"><input data-bl="${i}:${k}" placeholder="Текст кнопки, например: Шины для внедорожников" value="${esc(b.label || "")}">
+      <select data-bg="${i}:${k}"><option value="">Куда ведёт…</option>${slides.filter(x => x !== sl).map(x => `<option value="${x.id}" ${b.go === x.id ? "selected" : ""}>→ ${esc(pageTitle(x, profile))}${x.sub ? " (скрытая)" : ""}</option>`).join("")}
+        <option value="back" ${b.go === "back" ? "selected" : ""}>← Назад</option><option value="url" ${isUrl ? "selected" : ""}>Ссылка на сайт</option></select>
+      ${isUrl ? `<input data-bu="${i}:${k}" placeholder="https://…" value="${esc(b.go === "url" ? "" : b.go)}">` : ""}
+      <button class="pgx" data-bx="${i}:${k}" aria-label="Убрать кнопку">✕</button></div>`; }).join("")}
+    <button class="chip" data-badd="${i}">＋ Кнопка</button>
+    ${i ? `<label class="pgsub"><input type="checkbox" data-sub="${i}" ${sl.sub ? "checked" : ""}> Скрытая страница — не листается, открывается только кнопкой</label>` : `<label class="pgsub"><input type="checkbox" data-hava ${sl.hideAva ? "" : "checked"}> Показывать аватарку</label>`}</div>`;
   const lines = it => (it || []).map(x => x.label ? x.label + " — " + x.url : x.url).join("\n");
   const parse = t => t.split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s+[—-]\s+(https:\/\/\S+)$/); return m ? { label: m[1], url: m[2] } : { label: "", url: l }; });
   const fields = (sl, i) => {
@@ -2333,20 +2376,32 @@ async function viewPages(){
       <div class="pglist">${slides.map((sl, i) => `<div class="card glass pg">
         <div class="row"><b>${i + 1}. ${esc(pageTitle(sl, profile))}</b><span class="muted" style="font-size:12px">${esc(SLIDE_TYPES[sl.type])}</span>
           ${i ? `<span class="pgbtn"><button data-mv="${i}" data-d="-1" ${i < 2 ? "disabled" : ""} aria-label="Выше">↑</button><button data-mv="${i}" data-d="1" ${i === slides.length - 1 ? "disabled" : ""} aria-label="Ниже">↓</button><button data-rm="${i}" aria-label="Удалить">✕</button></span>` : ""}</div>
-        <div class="pgf">${fields(sl, i)}</div></div>`).join("")}</div>
+        <div class="pgf">${fields(sl, i)}</div>${btnEd(sl, i)}</div>`).join("")}</div>
       <h2 style="margin:18px 0 8px">Добавить страницу</h2>
-      <div class="ptags">${PAGE_KINDS.map(k => `<button class="chip" data-add="${k}">＋ ${SLIDE_TYPES[k]}</button>`).join("")}</div>
+      <div class="ptags">${PAGE_KINDS.map(k => `<button class="chip" data-add="${k}">＋ ${k === "text" ? "Своя страница (текст и кнопки)" : SLIDE_TYPES[k]}</button>`).join("")}</div>
       <button class="btn" id="psave" style="margin-top:18px">Сохранить</button><div class="err" id="perr"></div>`;
     app.querySelector("#pback").onclick = () => openMyPage();
     app.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; [slides[i], slides[j]] = [slides[j], slides[i]]; draw(); });
     app.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { slides.splice(+b.dataset.rm, 1); draw(); });
-    app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { slides.push({ type: b.dataset.add }); draw(); window.scrollTo(0, document.body.scrollHeight); });
+    app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { slides.push({ type: b.dataset.add, id: newId() }); draw(); window.scrollTo(0, document.body.scrollHeight); });
+    const ik = x => x.split(":").map(Number);
+    app.querySelectorAll("[data-badd]").forEach(b => b.onclick = () => { const sl = slides[+b.dataset.badd]; (sl.buttons = sl.buttons || []).push({ label: "", go: "" }); draw(); });
+    app.querySelectorAll("[data-bx]").forEach(b => b.onclick = () => { const [i, k] = ik(b.dataset.bx); slides[i].buttons.splice(k, 1); draw(); });
+    app.querySelectorAll("[data-bl]").forEach(x => x.oninput = () => { const [i, k] = ik(x.dataset.bl); slides[i].buttons[k].label = x.value; });
+    app.querySelectorAll("[data-bg]").forEach(x => x.onchange = () => { const [i, k] = ik(x.dataset.bg); slides[i].buttons[k].go = x.value; draw(); });
+    app.querySelectorAll("[data-bu]").forEach(x => x.oninput = () => { const [i, k] = ik(x.dataset.bu); slides[i].buttons[k].go = x.value.trim() || "url"; });
+    app.querySelectorAll("[data-sub]").forEach(x => x.onchange = () => { slides[+x.dataset.sub].sub = x.checked; draw(); });
+    const hv = app.querySelector("[data-hava]"); if (hv) hv.onchange = () => { slides[0].hideAva = !hv.checked; };
     app.querySelectorAll("[data-f]").forEach(x => x.oninput = () => { const sl = slides[+x.dataset.i], f = x.dataset.f;
       if (f === "items") sl.items = parse(x.value); else sl[f] = x.value; });
     app.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { const [i, k] = b.dataset.crm.split(":").map(Number); slides[i].images.splice(k, 1); draw(); });
     app.querySelectorAll("[data-cadd]").forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const er = app.querySelector("#perr"); er.textContent = "Загружаю…";
       try { const url = await upload(f, "cert"); const sl = slides[+inp.dataset.cadd]; (sl.images = sl.images || []).push({ url }); er.textContent = ""; draw(); } catch(e){ showErr(er, e); } });
-    app.querySelector("#psave").onclick = async () => { const er = app.querySelector("#perr"); er.textContent = "Сохраняю…";
+    app.querySelector("#psave").onclick = async () => { const er = app.querySelector("#perr");
+      const badUrl = slides.some(x => (x.buttons || []).some(b => b.label && (b.go === "url" || (b.go && !/^(https:\/\/|back$|p)/.test(b.go)))));
+      if (badUrl) { er.textContent = "У кнопки со ссылкой адрес должен начинаться с https://"; return; }
+      slides = [...slides.filter(x => !x.sub), ...slides.filter(x => x.sub)];   // скрытые — в конец, листаются только обычные
+      er.textContent = "Сохраняю…";
       const { error } = await sb.from("profiles").update({ slides }).eq("id", me.id);
       if (error) return showErr(er, error);
       profile.slides = slides; const c = mastersCache.find(x => x.id === me.id); if (c) c.slides = slides; openMyPage(); };
