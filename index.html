@@ -105,6 +105,9 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .wmenu .wm-col button.on{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a}
 .wmenu{max-height:85vh;overflow-y:auto}
 .mp .ufree{position:absolute;inset:0;z-index:3;pointer-events:none}
+.mp .ufree .uel{position:absolute;box-sizing:border-box;pointer-events:none;object-fit:cover;transform-origin:center;line-height:1.25;text-shadow:0 1px 4px rgba(0,0,0,.45);white-space:pre-wrap;overflow-wrap:anywhere}
+.mp .ufree .uframe,.mp .ufree .uline{text-shadow:none}
+.mp.pageedit .ufree .uel{pointer-events:auto;outline:1.5px dashed rgba(120,200,255,.9);outline-offset:3px;touch-action:none;cursor:grab}
 .mp .ufree .mb{position:absolute;pointer-events:auto;margin:0;justify-content:center;box-sizing:border-box}
 .barr{position:fixed;inset:0;z-index:90;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 .barr-top{font-size:13px;opacity:.85;text-align:center}
@@ -1291,6 +1294,16 @@ const SLIDE_TYPES = { main:"Главный", prices:"Прайс-лист", about
 const BTN_BG = ["", "#ffffff", "#1d1a18", "#e5483b", "#f08a24", "#f2c94c", "#2f7d4f", "#2a8c9c", "#2a5db0", "#7b4fc9", "#d6467e"];
 const btnStyle = b => { let st = ""; if (b.bg) { const light = /^#(fff|ffffff|f2c94c)$/i.test(b.bg); st += `background:${b.bg};border-color:${b.bg};color:${light ? "#1d1a18" : "#fff"};text-shadow:none;`; }
   if (b.r != null) st += `border-radius:${+b.r}px;`; return st; };
+/* оформление страницы: фото, текст, линия, рамка — свободно на экране, как кнопки */
+const safeImg = u => /^(https:|data:image\/|blob:)/.test(u || "") ? u : "";
+function elHtml(e, j){
+  const box = `left:${+e.x}%;top:${+e.y}%;width:${+e.w}%;`, col = e.c || "#ffffff";
+  if (e.t === "img") return safeImg(e.url) ? `<img class="uel" data-ek="${j}" src="${esc(safeImg(e.url))}" alt="" draggable="false" style="${box}height:${+e.h}%;border-radius:${+(e.r || 0)}px">` : "";
+  if (e.t === "line") return `<div class="uel uline" data-ek="${j}" style="${box}height:${+(e.th || 3)}px;background:${esc(col)};transform:rotate(${+(e.rot || 0)}deg)"></div>`;
+  if (e.t === "frame") return `<div class="uel uframe" data-ek="${j}" style="${box}height:${+e.h}%;border:${+(e.th || 3)}px solid ${esc(col)};border-radius:${+(e.r || 0)}px"></div>`;
+  if (e.t === "text") return `<div class="uel utext" data-ek="${j}" style="${box}color:${esc(col)};font-size:${+(e.fs || 18)}px;font-weight:${e.b ? 700 : 400};text-align:${e.al || "center"}">${esc(e.text || "Текст")}</div>`;
+  return "";
+}
 const pageTitle = (sl, m) => sl.title || (sl.type === "main" ? "Главная" : sl.type === "prices" && m && !m.show_prices ? "Услуги" : SLIDE_TYPES[sl.type]);
 const httpsOnly = u => /^https:\/\//i.test((u || "").trim()) ? u.trim() : "";
 const DEFAULT_SLIDES = [{type:"main"},{type:"prices"},{type:"about"},{type:"works"}];
@@ -1387,7 +1400,7 @@ async function viewMaster(id){
       body = `<div class="menu"><div class="panel on-img scroll">${inner.slice(0, cut)}<div class="pbody">${inner.slice(cut)}</div></div></div>`; }
     const bt = (D.bgt || {})[i];
     /* кнопки, расставленные мастером по экрану */
-    const free = sl.bpos ? `<div class="ufree">${(sl.buttons || []).map((b, k) => b.label && sl.bpos[k] ? `<button class="mb on-img ub" data-pgo="${esc(b.go || "")}" data-bk="${k}" style="left:${+sl.bpos[k].x}%;top:${+sl.bpos[k].y}%;width:${+(sl.bpos[k].w || 60)}%;${btnStyle(b)}"><span class="tx">${esc(b.label)}</span></button>` : "").join("")}</div>` : "";
+    const free = sl.bpos || (sl.els || []).length ? `<div class="ufree">${(sl.els || []).map(elHtml).join("")}${(sl.buttons || []).map((b, k) => b.label && sl.bpos?.[k] ? `<button class="mb on-img ub" data-pgo="${esc(b.go || "")}" data-bk="${k}" style="left:${+sl.bpos[k].x}%;top:${+sl.bpos[k].y}%;width:${+(sl.bpos[k].w || 60)}%;${btnStyle(b)}"><span class="tx">${esc(b.label)}</span></button>` : "").join("")}</div>` : "";
     body += free;
     return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bgb" style="background-image:url('${slideBg(m, sl, i)}')"></div><div class="bg" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
   };
@@ -1432,8 +1445,8 @@ async function viewMaster(id){
     const bar = document.createElement("div"); bar.className = "sitebar";
     const setBar = () => { bar.innerHTML = editIdx == null
         ? `<span>Удержите палец на странице, чтобы её изменить</span><button class="btn sm" data-sb="done">Готово</button>`
-        : `<span>«${esc(pageTitle(vis[editIdx], m))}»: двигайте кнопки, удержите кнопку — её настройки</span><button class="btn sm glassy" data-sb="add">＋ Кнопка</button><button class="btn sm" data-sb="end">Готово</button>`;
-      bar.querySelectorAll("[data-sb]").forEach(b => b.onclick = () => ({ done: finish, add: addBtn, end: endPage })[b.dataset.sb]()); };
+        : `<span>«${esc(pageTitle(vis[editIdx], m))}»: двигайте кнопки, удержите кнопку — её настройки</span><button class="btn sm glassy" data-sb="add">＋ Добавить</button><button class="btn sm" data-sb="end">Готово</button>`;
+      bar.querySelectorAll("[data-sb]").forEach(b => b.onclick = () => ({ done: finish, add: addMenu, end: endPage })[b.dataset.sb]()); };
     page.appendChild(bar); page.classList.add("siteedit"); setBar();
     const finish = () => { siteEdit = false; clearTimeout(saveT); sb.from("profiles").update({ slides }).eq("id", me.id).then(() => viewMaster(m.id)); };
     const rerender = (keep) => { clearTimeout(saveT); m.slides = slides; if (profile) profile.slides = slides;
@@ -1446,6 +1459,7 @@ async function viewMaster(id){
     const pageMenu = vi => { const sl = vis[vi];
       const { mn, close } = sheet(`<div class="wm-q"><b>${esc(pageTitle(sl, m))}</b></div>
         <button class="wi" data-a="addb"><i>＋</i>Добавить кнопку</button>
+        <button class="wi" data-a="adde"><i>✚</i>Добавить фото, текст, линию или рамку</button>
         <button class="wi" data-a="edit"><i>✥</i>Двигать и настраивать кнопки</button>
         <label class="wi"><i>▣</i>Поменять фото страницы<input type="file" accept="image/*" data-a2="photo" hidden></label>
         <button class="wi" data-a="name"><i>Aa</i>Переименовать</button>
@@ -1457,6 +1471,7 @@ async function viewMaster(id){
         x: close,
         edit: () => { close(); startPage(vi); },
         addb: () => { close(); startPage(vi); setTimeout(addBtn, 420); },
+        adde: () => { close(); startPage(vi); setTimeout(addMenu, 420); },
         list: () => { close(); siteEdit = false; viewPages(); },
         ava: () => { close(); sl.hideAva = !sl.hideAva; rerender(vi); },
         hide: () => { close(); sl.sub = true; slides = [...slides.filter(x => !x.sub), ...slides.filter(x => x.sub)]; rerender(0); },
@@ -1491,7 +1506,7 @@ async function viewMaster(id){
     const startPage = vi => { goIdx(vi); setTimeout(() => { toFree(vi); editIdx = vi; track.style.overflow = "hidden"; page.classList.add("pageedit");
       const sl = vis[vi], sec = secEl(vi); let fr = sec.querySelector(".ufree"); const ub = sec.querySelector(".ubtns"); if (ub) ub.remove();
       if (!fr) { fr = document.createElement("div"); fr.className = "ufree"; sec.appendChild(fr); }
-      fr.innerHTML = (sl.buttons || []).map((b, k) => b.label && sl.bpos[k] ? btnEl(b, k, sl.bpos[k]) : "").join("");
+      fr.innerHTML = (sl.els || []).map(elHtml).join("") + (sl.buttons || []).map((b, k) => b.label && sl.bpos[k] ? btnEl(b, k, sl.bpos[k]) : "").join("");
       bindFree(fr, sl); setBar(); save(); }, 350); };
     const btnEl = (b, k, p) => `<button class="mb on-img ub" data-bk="${k}" style="left:${p.x}%;top:${p.y}%;width:${p.w || 60}%;${btnStyle(b)}"><span class="tx">${esc(b.label)}</span></button>`;
     const endPage = () => { editIdx = null; track.style.overflow = ""; page.classList.remove("pageedit"); setBar(); save(); };
@@ -1504,6 +1519,52 @@ async function viewMaster(id){
         const fr = secEl(editIdx).querySelector(".ufree"); fr.insertAdjacentHTML("beforeend", btnEl(sl.buttons[k], k, sl.bpos[k])); save(); close();
         btnMenu(sl, k, true); };
       mn.querySelector('[data-b="ok"]').onclick = ok; inp.onkeydown = e => { if (e.key === "Enter") ok(); }; };
+    /* --- что добавить на страницу --- */
+    const addMenu = () => { const { mn, close } = sheet(`<div class="wm-q"><b>Добавить на страницу</b></div>
+        <button class="wi" data-n="btn"><i>▭</i>Кнопку (ведёт на страницу или сайт)</button>
+        <label class="wi"><i>▣</i>Фото<input type="file" accept="image/*" hidden data-n2="img"></label>
+        <button class="wi" data-n="text"><i>Aa</i>Надпись</button>
+        <button class="wi" data-n="line"><i>／</i>Линию</button>
+        <button class="wi" data-n="frame"><i>▢</i>Рамку</button>
+        <button class="wi cancel" data-n="x">Отмена</button>`);
+      const sl = vis[editIdx];
+      const put = e => { sl.els = sl.els || []; const j = sl.els.push(e) - 1; secEl(editIdx).querySelector(".ufree").insertAdjacentHTML("afterbegin", elHtml(e, j)); save(); close(); elMenu(sl, j); };
+      mn.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const n = b.dataset.n;
+        if (n === "x") return close(); if (n === "btn") { close(); return addBtn(); }
+        if (n === "text") put({ t: "text", x: 10, y: 40, w: 80, text: "Ваш текст", fs: 20, c: "#ffffff", b: true });
+        if (n === "line") put({ t: "line", x: 10, y: 50, w: 80, th: 3, c: "#ffffff", rot: 0 });
+        if (n === "frame") put({ t: "frame", x: 10, y: 30, w: 80, h: 25, th: 3, c: "#ffffff", r: 0 }); });
+      mn.querySelector('[data-n2="img"]').onchange = async e => { const f = e.target.files[0]; if (!f) return; mn.innerHTML = `<div class="wm-q">Загружаю фото…</div>`;
+        try { const url = await upload(f, "el"); put({ t: "img", x: 15, y: 30, w: 70, h: 30, url, r: 0 }); } catch(x){ close(); } }; };
+    /* --- настройки фото, надписи, линии, рамки --- */
+    const elMenu = (sl, j) => { const e = sl.els[j]; if (!e) return;
+      const name = { img: "Фото", text: "Надпись", line: "Линия", frame: "Рамка" }[e.t];
+      const { mn, close } = sheet(`<div class="wm-q"><b>${name}</b> — двигайте пальцем, здесь размер и цвет</div>
+        ${e.t === "text" ? `<label class="wm-l">Текст</label><textarea class="wm-in" data-f="text" rows="2">${esc(e.text || "")}</textarea>
+          <label class="wm-l">Размер букв</label><input type="range" data-f="fs" min="10" max="64" value="${e.fs || 18}">
+          <div class="wm-row"><button data-al="left" class="${e.al === "left" ? "ok" : ""}">Слева</button><button data-al="center" class="${!e.al || e.al === "center" ? "ok" : ""}">По центру</button><button data-al="right" class="${e.al === "right" ? "ok" : ""}">Справа</button><button data-bb class="${e.b ? "ok" : ""}">Жирный</button></div>` : ""}
+        ${e.t === "img" ? `<label class="wi"><i>⟳</i>Заменить фото<input type="file" accept="image/*" hidden data-f2="img"></label>` : ""}
+        ${e.t !== "img" ? `<label class="wm-l">Цвет</label><div class="wm-col">${BTN_BG.filter(Boolean).map(c => `<button data-c="${c}" class="${(e.c || "#ffffff") === c ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>` : ""}
+        <label class="wm-l">Ширина</label><input type="range" data-f="w" min="5" max="100" value="${e.w}">
+        ${e.t === "img" || e.t === "frame" ? `<label class="wm-l">Высота</label><input type="range" data-f="h" min="3" max="100" value="${e.h}">` : ""}
+        ${e.t === "line" || e.t === "frame" ? `<label class="wm-l">Толщина</label><input type="range" data-f="th" min="1" max="20" value="${e.th || 3}">` : ""}
+        ${e.t === "line" ? `<div class="wm-row">${[0, 45, 90, 135].map(r => `<button data-rot="${r}" class="${(e.rot || 0) === r ? "ok" : ""}">${["—", "⟋", "|", "⟍"][[0, 45, 90, 135].indexOf(r)]}</button>`).join("")}</div>` : ""}
+        ${e.t === "img" || e.t === "frame" ? `<div class="wm-row">${[["0", "Прямые углы"], ["16", "Скруглённые"], ["999", "Круг"]].map(([r, n]) => `<button data-r="${r}" class="${String(e.r || 0) === r ? "ok" : ""}">${n}</button>`).join("")}</div>` : ""}
+        <div class="wm-row"><button class="del" data-b="del">Удалить</button><button data-b="up">Наверх</button><button class="ok" data-b="ok">Готово</button></div>`);
+      const node = () => secEl(editIdx)?.querySelector(`.ufree [data-ek="${j}"]`);
+      const redraw = () => { const n = node(); if (n) n.outerHTML = elHtml(e, j); save(); };
+      mn.querySelectorAll("input[data-f],textarea[data-f]").forEach(x => x.oninput = () => { const f = x.dataset.f; e[f] = f === "text" ? x.value : +x.value; if (f === "w") e.x = Math.min(e.x, 100 - e.w); redraw(); });
+      mn.querySelectorAll("[data-c]").forEach(c => c.onclick = () => { e.c = c.dataset.c; mn.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
+      mn.querySelectorAll("[data-rot]").forEach(c => c.onclick = () => { e.rot = +c.dataset.rot; mn.querySelectorAll("[data-rot]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
+      mn.querySelectorAll("[data-r]").forEach(c => c.onclick = () => { e.r = +c.dataset.r; mn.querySelectorAll("[data-r]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
+      mn.querySelectorAll("[data-al]").forEach(c => c.onclick = () => { e.al = c.dataset.al; mn.querySelectorAll("[data-al]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
+      const bb = mn.querySelector("[data-bb]"); if (bb) bb.onclick = () => { e.b = !e.b; bb.classList.toggle("ok", e.b); redraw(); };
+      const ri = mn.querySelector('[data-f2="img"]'); if (ri) ri.onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { e.url = await upload(f, "el"); redraw(); } catch(x){} };
+      mn.querySelector('[data-b="ok"]').onclick = close;
+      mn.querySelector('[data-b="up"]').onclick = () => { const n = node(); if (n) n.parentElement.appendChild(n); sl.els.push(sl.els.splice(j, 1)[0]); renumber(sl); save(); close(); };
+      mn.querySelector('[data-b="del"]').onclick = () => { sl.els.splice(j, 1); renumber(sl); save(); close(); }; };
+    const renumber = sl => { const fr = secEl(editIdx).querySelector(".ufree"); fr.querySelectorAll(".uel").forEach(n => n.remove());
+      fr.insertAdjacentHTML("afterbegin", (sl.els || []).map(elHtml).join("")); };
     /* --- меню кнопки: название, куда ведёт, цвет, форма, ширина, удалить --- */
     const btnMenu = (sl, k, fresh) => { const b = sl.buttons[k];
       const targets = slides.filter(x => x !== sl).map(x => [x.id, "→ " + pageTitle(x, m) + (x.sub ? " (скрытая)" : "")]);
@@ -1532,9 +1593,9 @@ async function viewMaster(id){
       mn.querySelector('[data-b="del"]').onclick = () => { b.label = ""; delete sl.bpos[k]; el()?.remove(); save(); close(); }; };
     /* --- пальцы: удержание и перетаскивание --- */
     const bindFree = (fr, sl) => { if (fr._b) return; fr._b = true; let d = null;
-      fr.addEventListener("pointerdown", e => { const el = e.target.closest(".ub"); if (!el || editIdx == null) return; e.preventDefault(); e.stopPropagation();
-        const R = fr.getBoundingClientRect(), k = +el.dataset.bk, p = sl.bpos[k];
-        d = { el, k, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y, W: R.width, H: R.height, moved: false, tm: setTimeout(() => { if (d && !d.moved) { const dd = d; d = null; try { navigator.vibrate?.(12); } catch(x){} btnMenu(sl, dd.k); } }, 480) };
+      fr.addEventListener("pointerdown", e => { const el = e.target.closest(".ub,.uel"); if (!el || editIdx == null) return; e.preventDefault(); e.stopPropagation();
+        const R = fr.getBoundingClientRect(), isEl = el.classList.contains("uel"), k = +(isEl ? el.dataset.ek : el.dataset.bk), p = isEl ? sl.els[k] : sl.bpos[k];
+        d = { el, k, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y, W: R.width, H: R.height, moved: false, tm: setTimeout(() => { if (d && !d.moved) { const dd = d; d = null; try { navigator.vibrate?.(12); } catch(x){} isEl ? elMenu(sl, dd.k) : btnMenu(sl, dd.k); } }, 480) };
         fr.setPointerCapture(e.pointerId); });
       fr.addEventListener("pointermove", e => { if (!d) return; const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
         if (!d.moved && Math.hypot(dx, dy) < 8) return; d.moved = true; clearTimeout(d.tm);
