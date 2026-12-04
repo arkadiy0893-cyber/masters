@@ -483,7 +483,11 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .dpanel.peek{transform:translateY(calc(100% - 46px));opacity:.5;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.dpanel{transition:none}}
 
-.adjbar{position:fixed;z-index:46;left:12px;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 4px);padding:10px 12px;border-radius:20px;background:rgba(24,22,21,.7);color:#fff;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:grid;gap:8px}
+.adjbar{position:fixed;z-index:46;left:12px;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 4px);padding:10px 12px;border-radius:20px;background:transparent;color:#fff;display:grid;gap:8px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.adjbar .ah{font-size:13px}
+.adjbar button{background:rgba(0,0,0,.28)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.adjbar button.ok{background:#fff!important;text-shadow:none}
+.adjbar .az input{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 .adjbar .ah{font-size:13px;opacity:.9;text-align:center}
 .adjbar .ab{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .adjbar button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;cursor:pointer}
@@ -1449,14 +1453,12 @@ function designSheet(m, D, slides){
     const before = { url: prev ? prev.url : (i === 0 ? m.cover_url : slides[i].image_url), t: prev ? prev.t : (D.bgt || {})[i], cur: (D.bgt || {})[i] };
     dp.hidden = true; bgEdit(page, true, D);
     const bar = document.createElement("div"); bar.className = "adjbar";
-    bar.innerHTML = `<div class="ah">Пальцем — сдвинуть. Ползунком или двумя пальцами — меньше или больше</div>
-      <div class="az"><span aria-hidden="true">−</span><input type="range" min="0.1" max="5" step="0.01" value="${((D.bgt || {})[i] || {}).s || 1}" aria-label="Размер фона"><span aria-hidden="true">+</span></div>
+    bar.innerHTML = `<div class="ah">Одним пальцем — сдвинуть, двумя — уменьшить, увеличить, повернуть</div>
       <div class="ab"><button data-b="rot">↻ 90°</button><button data-b="flip">⇋</button><button data-b="fit">Целиком</button><button data-b="cancel">Отмена</button><button data-b="ok" class="ok">Готово</button></div>`;
     page.appendChild(bar);
     const bgEl = page.querySelectorAll(".slide .bg")[i];
     const keep = () => { if (Math.abs(tr.scrollLeft - i * tr.clientWidth) > 2) tr.scrollLeft = i * tr.clientWidth; };
     tr.addEventListener("scroll", keep);
-    bar.querySelector(".az input").oninput = e => page._bgZoom(+e.target.value);
     bar.querySelector('[data-b="rot"]').onclick = () => page._bgTurn(90, false);
     bar.querySelector('[data-b="fit"]').onclick = () => page._bgFit();
     bar.querySelector('[data-b="flip"]').onclick = () => page._bgTurn(0, true);
@@ -1691,13 +1693,11 @@ function bgEdit(page, on, D){
 function avatarCrop(m, D, done, prev){
   const ov = document.createElement("div"); ov.className = "crop";
   ov.innerHTML = `<div class="crop-t">Аватарка</div><div class="crop-c"><img src="${esc(m.avatar_url)}" alt=""></div>
-    <div class="crop-z"><span aria-hidden="true">−</span><input type="range" min="0.5" max="6" step="0.01" aria-label="Размер фото"><span aria-hidden="true">+</span></div>
-    <div class="crop-h">Ползунок или два пальца — увеличить и уменьшить. Пальцем или мышкой — сдвинуть фото в круге.</div>
+    <div class="crop-h">Одним пальцем — сдвинуть фото в круге, двумя — уменьшить, увеличить, повернуть.</div>
     <div class="crop-b"><button data-a="rot">↻ 90°</button><button data-a="flip">⇋ Отразить</button><button data-a="fit">Фото целиком</button><button data-a="reset">Сбросить</button></div>
     <div class="crop-b"><button data-a="cancel">Отмена</button><button data-a="ok" class="ok">Готово</button></div>`;
   document.body.appendChild(ov);
-  const img = ov.querySelector("img"), box = ov.querySelector(".crop-c"), zr = ov.querySelector(".crop-z input");
-  zr.oninput = () => { t.s = +zr.value; show(); };
+  const img = ov.querySelector("img"), box = ov.querySelector(".crop-c");
   const coverS = () => img.naturalWidth && img.naturalHeight ? Math.max(img.naturalWidth, img.naturalHeight) / Math.min(img.naturalWidth, img.naturalHeight) : 1;
   // по умолчанию фото заполняет круг; у вертикальных фото лицо обычно сверху — показываем верхнюю часть
   const initT = () => { const k = coverS(); return { s: k, x: 0, y: img.naturalHeight > img.naturalWidth ? (k - 1) * 35 : 0, r: 0, f: 1 }; };
@@ -1705,7 +1705,7 @@ function avatarCrop(m, D, done, prev){
   const show = () => {
     t.s = Math.max(.5, Math.min(8, t.s)); const lim = Math.max(t.s, 1) * 50;
     t.x = Math.max(-lim, Math.min(lim, t.x)); t.y = Math.max(-lim, Math.min(lim, t.y));
-    img.style.transform = bgTf(t); zr.value = t.s;
+    img.style.transform = bgTf(t);
     const live = document.querySelector("#sava .in img"); if (live){ live.style.objectFit = "contain"; live.style.transform = bgTf(t); }
   };
   if (!D.avt){ if (img.complete && img.naturalWidth) t = initT(); else img.addEventListener("load", () => { t = initT(); show(); }, { once:true }); }
