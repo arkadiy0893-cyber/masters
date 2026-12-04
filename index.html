@@ -1547,7 +1547,7 @@ const DESIGN_OPTS = {
 const PAL = ["#ffffff","#f3e2c7","#ffd6a5","#ffadad","#ff6b6b","#e63946","#ff9f1c","#ffd60a","#b5e48c","#52b788","#2d6a4f","#90e0ef","#00b4d8","#0077b6","#3a0ca3","#7209b7","#cdb4db","#f72585","#8d6e63","#6d4c41","#9e9e9e","#495057","#1d1a18","#000000"];
 const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, "0"); return "#" + f(0) + f(8) + f(4); };
-const D_TABS = [["pages","Мой кабинет: страницы","▤"],["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"],["me","Личные данные и выход","☺"]];
+const D_TABS = [["pages","Мой сайт","▤"],["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"],["me","Личные данные и выход","☺"]];
 let dTab = null, nSub = "color", tEl = null;
 const NAME_FONTS = [["","Обычный","system-ui,sans-serif"],["Montserrat","Montserrat","Montserrat,sans-serif"],["Playfair","Playfair","'Playfair Display',Georgia,serif"],["Lora","Lora","Lora,Georgia,serif"],["Comfortaa","Comfortaa","Comfortaa,sans-serif"],["Oswald","Oswald","Oswald,sans-serif"],["Philosopher","Philosopher","Philosopher,sans-serif"],["Rubik","Rubik","Rubik,sans-serif"],["Caveat","Caveat","Caveat,cursive"],["Marck","Marck Script","'Marck Script',cursive"]];
 const nameFont = k => (NAME_FONTS.find(f => f[0] === k) || NAME_FONTS[0])[2];
@@ -2375,7 +2375,7 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
   if (i < 0) i = n.indexOf(q);
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
-/* «Мой кабинет»: конструктор страниц мастера — добавить, переименовать, переставить, заполнить, удалить */
+/* «Мой сайт»: конструктор страниц мастера — добавить, переименовать, переставить, заполнить, удалить */
 const PAGE_KINDS = ["prices", "about", "works", "contacts", "reviews", "video", "links", "promo", "certs", "text"];
 async function viewPages(){
   if (!me) return needLogin();
@@ -2412,7 +2412,7 @@ async function viewPages(){
     return t;
   };
   const draw = () => {
-    app.innerHTML = `<button class="linkback" id="pback">← Моя страница</button><h1>Мой кабинет</h1>
+    app.innerHTML = `<button class="linkback" id="pback">← Моя страница</button><h1>Мой сайт</h1>
       <p class="muted" style="margin:0 0 14px">Ваш сайт из страниц. Клиенты листают их пальцем или выбирают в меню сверху.</p>
       <div class="pglist">${slides.map((sl, i) => `<div class="card glass pg">
         <div class="row"><b>${i + 1}. ${esc(pageTitle(sl, profile))}</b><span class="muted" style="font-size:12px">${esc(SLIDE_TYPES[sl.type])}</span>
