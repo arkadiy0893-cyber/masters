@@ -246,7 +246,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .mp .slides::-webkit-scrollbar{display:none}
 .mp .slide{position:relative;flex:none;width:100%;height:100%;scroll-snap-align:start;overflow:hidden}
 .mp .slide .bg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}
-.mp .slide .bgb{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(24px) brightness(.7)}
+.mp .slide .bgb{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(28px) brightness(.85) saturate(1.1)}
 .adjbar .az{display:flex;align-items:center;gap:10px;margin:6px 0 2px}
 .adjbar .az input{flex:1;accent-color:#fff}
 .adjbar .az span{font-size:20px;width:22px;text-align:center}
@@ -1622,11 +1622,20 @@ const avaImgHtml = (src, avt) => `<img src="${esc(src)}" alt="" style="${avt ? "
 const bgDims = {};
 function fitBg(el, t){
   if (!el) return;
-  if (!t || (t.s || 1) >= 1) { el.style.backgroundSize = ""; el.style.transform = t ? bgTf(t) : ""; return; }
+  const M = ["maskImage","webkitMaskImage","maskSize","webkitMaskSize","maskPosition","webkitMaskPosition","maskRepeat","webkitMaskRepeat","maskComposite","webkitMaskComposite"];
+  if (!t || (t.s || 1) >= 1) { el.style.backgroundSize = ""; M.forEach(k => el.style[k] = ""); el.style.transform = t ? bgTf(t) : ""; return; }
   el.style.transform = bgTf({ ...t, s: 1 });
   const url = (el.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/) || [])[1]; if (!url) return;
   const go = d => { const W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
-    const coverW = Math.max(1, (d.w / d.h) / (W / H)); el.style.backgroundSize = `${(coverW * t.s * 100).toFixed(2)}% auto`; };
+    const coverW = Math.max(1, (d.w / d.h) / (W / H)), wp = coverW * t.s * 100, hp = wp * (W / H) / (d.w / d.h);
+    el.style.backgroundSize = `${wp.toFixed(2)}% auto`;
+    /* края фото плавно растворяются в размытом продолжении — без видимой границы */
+    /* растворяем только те края, где за фото есть свободное место (у фото «целиком» по ширине бока не трогаем) */
+    const g = (dir, on) => on ? `linear-gradient(${dir},transparent,#000 12%,#000 88%,transparent)` : "linear-gradient(#000,#000)";
+    const f = g("to right", wp < 99.5) + "," + g("to bottom", hp < 99.5);
+    const sz = `${wp.toFixed(2)}% ${hp.toFixed(2)}%`;
+    Object.assign(el.style, { maskImage: f, webkitMaskImage: f, maskSize: sz, webkitMaskSize: sz, maskPosition: "center", webkitMaskPosition: "center",
+      maskRepeat: "no-repeat", webkitMaskRepeat: "no-repeat", maskComposite: "intersect", webkitMaskComposite: "source-in" }); };
   if (bgDims[url]) return go(bgDims[url]);
   const im = new Image(); im.onload = () => { bgDims[url] = { w: im.naturalWidth, h: im.naturalHeight }; go(bgDims[url]); }; im.src = url;
 }
