@@ -86,6 +86,29 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .search{display:flex;align-items:center;gap:10px;border-radius:999px;padding:4px 6px 4px 16px;margin:14px 0 16px}
 .search input{border:0;background:none;padding:10px 0}
 .mpwait{position:fixed;inset:0;z-index:0}
+.mp .pmenu{position:absolute;z-index:5;top:calc(max(12px,env(safe-area-inset-top)) + 4px);left:64px;right:12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.mp .pmenu::-webkit-scrollbar{display:none}
+.mp:has(#exitpv) .pmenu{top:calc(max(12px,env(safe-area-inset-top)) + 58px);left:12px}
+.mp .pmenu button{flex:none;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.25);color:#fff;border-radius:var(--r-btn,0);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.mp .pmenu button.on{background:#fff;color:#1d1a18;border-color:#fff}
+.mp .svc a{color:inherit;opacity:.85}
+.mp .plink{display:flex;justify-content:center;text-decoration:none;margin-top:8px}
+.mp .pvid{position:relative;display:flex;align-items:center;justify-content:center;min-height:120px;margin-top:8px;border-radius:var(--r-box,0);overflow:hidden;background:rgba(0,0,0,.35);color:#fff;text-decoration:none;font-weight:600}
+.mp .pvid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}
+.mp .pvid span{position:relative;padding:8px 14px;background:rgba(0,0,0,.55);border-radius:999px}
+.mp .pbadge{display:inline-block;margin:0 0 8px;padding:4px 10px;border-radius:999px;background:#e5483b;color:#fff;font-size:13px;font-weight:600}
+.pglist{display:grid;gap:10px}
+.pg .row{gap:8px;align-items:center}
+.pg .row b{flex:1;min-width:0}
+.pgbtn{display:flex;gap:4px}
+.pgbtn button{width:34px;height:34px;border-radius:50%;border:1px solid var(--glass-border);background:var(--glass);color:inherit;cursor:pointer}
+.pgbtn button:disabled{opacity:.35}
+.pgf input,.pgf textarea{margin-top:8px}
+.cgal{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cgal span{position:relative}
+.cgal img{width:72px;height:90px;object-fit:cover;display:block}
+.cgal button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;cursor:pointer}
+.cadd{width:72px;height:90px;display:grid;place-items:center;border:1.5px dashed var(--glass-border);font-size:26px;cursor:pointer}
 .arow{display:flex;gap:12px;align-items:flex-start}
 .arow>img{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none}
 .arow .amain{flex:1;min-width:0}
@@ -1038,8 +1061,8 @@ function go(tab){
   /* «Профиль» — сразу своя страница (у клиента тоже, просто без прайса); личные данные — «Настроить дизайн» → «Личные данные и выход» */
   if (tab === "profile") return openMyPage();
   remember("tab:" + tab, () => go(tab)); tabs.hidden = false;
-  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" || tab === "me" ? "profile" : tab === "page" ? "mine" : tab);
-  ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), me: () => viewProfile("me"), mine:() => viewPost("start"), page:() => viewProfile("page")})[tab]();
+  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" || tab === "me" || tab === "pages" ? "profile" : tab === "page" ? "mine" : tab);
+  ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), me: () => viewProfile("me"), pages: () => viewPages(), mine:() => viewPost("start"), page:() => viewProfile("page")})[tab]();
   window.scrollTo(0,0);
 }
 
@@ -1198,7 +1221,10 @@ const IC = {
 };
 
 let previewAsClient = false;
-const SLIDE_TYPES = { main:"Главный", prices:"Прайс-лист", about:"О мастере", works:"Работы", text:"Свой текст" };
+const SLIDE_TYPES = { main:"Главный", prices:"Прайс-лист", about:"О мастере", works:"Работы", text:"Свой текст",
+  contacts:"Контакты и адрес", reviews:"Отзывы", video:"Видео", links:"Ссылки", promo:"Акция", certs:"Сертификаты" };
+const pageTitle = (sl, m) => sl.title || (sl.type === "main" ? "Главная" : sl.type === "prices" && m && !m.show_prices ? "Услуги" : SLIDE_TYPES[sl.type]);
+const httpsOnly = u => /^https:\/\//i.test((u || "").trim()) ? u.trim() : "";
 const DEFAULT_SLIDES = [{type:"main"},{type:"prices"},{type:"about"},{type:"works"}];
 const slideBg = (m, sl, i) => sl.image_url || (i === 0 ? coverOf(m) : roomArt(m.id + "-" + i + sl.type, m.theme || "warm"));
 
@@ -1264,6 +1290,21 @@ async function viewMaster(id){
       : `<div class="empty">Фото работ пока нет</div>`}`;
     else if (sl.type === "text") inner = `<h2 class="st">${esc(sl.title || "")}</h2><div class="txt">${esc(sl.body || "")}</div>
       ${!mine ? `<button class="main" data-sheet="book">Записаться</button>` : ""}`;
+    else if (sl.type === "contacts") inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>
+      ${sl.phone ? `<div class="svc"><span>☎</span><div><div class="t" style="user-select:text">${esc(sl.phone)}</div><div class="m"><a href="tel:${esc(sl.phone.replace(/[^\d+]/g, ""))}">Позвонить</a></div></div></div>` : ""}
+      <div class="svc">${IC.pin}<div><div class="t">${esc(sl.address || m.city || "Адрес не указан")}</div>${sl.address ? "" : `<div class="m">Точный адрес мастер пришлёт после записи</div>`}</div></div>
+      ${sl.hours ? `<div class="svc"><span>🕑</span><div><div class="t">Часы работы</div><div class="m" style="white-space:pre-line">${esc(sl.hours)}</div></div></div>` : ""}
+      ${!mine ? `<button class="mb" data-sheet="consult">${IC.chat} Написать</button>` : ""}`;
+    else if (sl.type === "links") { const L = (sl.items || []).filter(x => httpsOnly(x.url));
+      inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>${L.length ? L.map(x => `<a class="mb plink" href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener">${esc(x.label || x.url)} ↗</a>`).join("") : `<div class="empty">Ссылок пока нет</div>`}`; }
+    else if (sl.type === "video") { const V = (sl.items || []).map(x => httpsOnly(x.url)).filter(Boolean);
+      const yt = u => (u.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/) || [])[1];
+      inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>${V.length ? V.map(u => `<a class="pvid" href="${esc(u)}" target="_blank" rel="noopener">${yt(u) ? `<img src="https://i.ytimg.com/vi/${yt(u)}/hqdefault.jpg" alt="" onerror="this.remove()">` : ""}<span>▶ Смотреть видео</span></a>`).join("") : `<div class="empty">Видео пока нет</div>`}`; }
+    else if (sl.type === "promo") inner = `<h2 class="st">${esc(sl.title || "Акция")}</h2>${sl.until ? `<div class="pbadge">до ${esc(new Date(sl.until).toLocaleDateString("ru-RU", { day:"numeric", month:"long" }))}</div>` : ""}
+      <div class="txt">${esc(sl.body || "")}</div>${!mine ? `<button class="main" data-sheet="book">Записаться</button>` : ""}`;
+    else if (sl.type === "reviews") inner = `<h2 class="st">${esc(pageTitle(sl))}</h2><div class="empty">Отзывы появятся после первых записей через сайт.</div>`;
+    else if (sl.type === "certs") { const C = (sl.images || []).filter(x => httpsOnly(x.url) || /^data:|^blob:/.test(x.url || ""));
+      inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>${C.length ? `<div class="gal">${C.map((x, k) => `<img src="${esc(x.url)}" alt="Сертификат" data-ci="${i}:${k}" draggable="false">`).join("")}</div>` : `<div class="empty">Сертификатов пока нет</div>`}`; }
     const shareHere = sl.type === "about" || (!slides.some(x => x.type === "about") && i === slides.length - 1 && i > 0);
     if (shareHere) inner += `<button class="mb share-btn" data-share>${IC.share} Поделиться профилем</button><div class="note share-note"></div>`;
     let body;
@@ -1278,6 +1319,7 @@ async function viewMaster(id){
     <div class="mp${mine ? " own" : ""}" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
       <div class="slides" id="slides" tabindex="0">${slides.map(slideHtml).join("")}</div>
       <div class="topbar"><div class="lft"><button class="round on-img" id="back" aria-label="Назад">←</button></div>${mine ? `<button class="editpill" id="edit">${IC.edit} Настроить</button>` : preview ? `<button class="editpill" id="exitpv">✕ Выйти из просмотра</button>` : ""}</div>
+      ${slides.length > 1 ? `<nav class="pmenu" aria-label="Страницы">${slides.map((sl, i) => `<button class="${i ? "" : "on"}" data-go="${i}">${esc(pageTitle(sl, m))}</button>`).join("")}</nav>` : ""}
       ${slides.length > 1 ? `<div class="dots on-img">${slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
     </div>`;
   if (D.layout) applyLayout(app.querySelector(".menu.first"), D.layout);
@@ -1289,7 +1331,12 @@ async function viewMaster(id){
   const page = app.querySelector(".mp");
   page.querySelectorAll(".slide .bg").forEach((el, i) => { const bt = D.bgt && D.bgt[i]; if (bt && bt.s < 1) fitBg(el, bt); });
   const curIdx = () => Math.round(track.scrollLeft / track.clientWidth);
-  track.addEventListener("scroll", () => { const i = curIdx(); lastSlide[m.id] = i; dots.forEach((d, k) => d.classList.toggle("on", k === i)); }, { passive:true });
+  const pms = [...app.querySelectorAll(".pmenu [data-go]")];
+  track.addEventListener("scroll", () => { const i = curIdx(); lastSlide[m.id] = i; dots.forEach((d, k) => d.classList.toggle("on", k === i));
+    pms.forEach((b, k) => { const on = k === i; if (on !== b.classList.contains("on")) { b.classList.toggle("on", on); if (on) b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } }); }, { passive:true });
+  pms.forEach(b => b.onclick = () => { const i = +b.dataset.go; if (page.dataset.dir === "v") track.scrollTo({ top: i * track.clientHeight, behavior: "smooth" }); else track.scrollTo({ left: i * track.clientWidth, behavior: "smooth" }); });
+  app.querySelectorAll("[data-ci]").forEach(im => im.onclick = () => { const [si, k] = im.dataset.ci.split(":").map(Number);
+    workViewer((slides[si].images || []).map((x, n) => ({ id: "c" + n, image_url: x.url })), k, th); });
   /* фото работ: касание — на весь экран (клиенту и мастеру), удержание — меню мастера */
   const gal = app.querySelector(".gal");
   if (gal) {
@@ -1428,7 +1475,7 @@ const DESIGN_OPTS = {
 const PAL = ["#ffffff","#f3e2c7","#ffd6a5","#ffadad","#ff6b6b","#e63946","#ff9f1c","#ffd60a","#b5e48c","#52b788","#2d6a4f","#90e0ef","#00b4d8","#0077b6","#3a0ca3","#7209b7","#cdb4db","#f72585","#8d6e63","#6d4c41","#9e9e9e","#495057","#1d1a18","#000000"];
 const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, "0"); return "#" + f(0) + f(8) + f(4); };
-const D_TABS = [["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"],["me","Личные данные и выход","☺"]];
+const D_TABS = [["pages","Мой кабинет: страницы","▤"],["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"],["me","Личные данные и выход","☺"]];
 let dTab = null, nSub = "color", tEl = null;
 const NAME_FONTS = [["","Обычный","system-ui,sans-serif"],["Montserrat","Montserrat","Montserrat,sans-serif"],["Playfair","Playfair","'Playfair Display',Georgia,serif"],["Lora","Lora","Lora,Georgia,serif"],["Comfortaa","Comfortaa","Comfortaa,sans-serif"],["Oswald","Oswald","Oswald,sans-serif"],["Philosopher","Philosopher","Philosopher,sans-serif"],["Rubik","Rubik","Rubik,sans-serif"],["Caveat","Caveat","Caveat,cursive"],["Marck","Marck Script","'Marck Script',cursive"]];
 const nameFont = k => (NAME_FONTS.find(f => f[0] === k) || NAME_FONTS[0])[2];
@@ -1537,10 +1584,10 @@ function designSheet(m, D, slides){
     const head = dTab ? `<div class="dhead"><button class="dback" data-tab="">‹ Все настройки</button><b>${D_TABS.find(x => x[0] === dTab)[1]}</b></div>`
       : `<div class="dhead"><b>Что настроить?</b></div>`;
     dp.innerHTML = `<button class="dx" id="dclose" aria-label="Закрыть">✕</button>${head}
-      <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.filter(([k]) => profile?.is_master || !["info", "menu"].includes(k)).map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
+      <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.filter(([k]) => profile?.is_master || !["info", "menu", "pages"].includes(k)).map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
       <div class="dact"><button class="btn" id="dsave">Сохранить</button><button class="btn ghost2" id="dview">Как клиент</button><button class="btn ghost2" id="dmore">Все настройки</button></div>
       <div class="note" id="dnote"></div>`;
-    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "info") return toInfo(); if (b.dataset.tab === "me") return toInfo("me"); dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
+    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "info") return toInfo(); if (b.dataset.tab === "me") return toInfo("me"); if (b.dataset.tab === "pages") return toInfo("pages"); dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
     dp.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setColor(curColorKey(), b.dataset.c); dp.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); dp.querySelectorAll('[data-k="oc"]').forEach(x => x.classList.remove("on")); });
     const hue = dp.querySelector(".hue"), lig = dp.querySelector(".lig");
     if (hue){
@@ -2256,6 +2303,56 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
   if (i < 0) i = n.indexOf(q);
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
+/* «Мой кабинет»: конструктор страниц мастера — добавить, переименовать, переставить, заполнить, удалить */
+const PAGE_KINDS = ["prices", "about", "works", "contacts", "reviews", "video", "links", "promo", "certs", "text"];
+async function viewPages(){
+  if (!me) return needLogin();
+  await loadProfile(); if (!profile?.is_master) return openMyPage();
+  remember("tab:pages", () => viewPages()); tabs.hidden = false; app.classList.remove("bleed"); window.scrollTo(0, 0); setTab("profile");
+  let slides = JSON.parse(JSON.stringify(profile.slides?.length ? profile.slides : DEFAULT_SLIDES)).filter(x => SLIDE_TYPES[x.type]);
+  if (slides[0]?.type !== "main") slides = [{ type: "main" }, ...slides.filter(x => x.type !== "main")];
+  const lines = it => (it || []).map(x => x.label ? x.label + " — " + x.url : x.url).join("\n");
+  const parse = t => t.split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s+[—-]\s+(https:\/\/\S+)$/); return m ? { label: m[1], url: m[2] } : { label: "", url: l }; });
+  const fields = (sl, i) => {
+    const t = `<input data-f="title" data-i="${i}" placeholder="Название в меню: ${esc(pageTitle(sl, profile))}" value="${esc(sl.title || "")}">`;
+    if (sl.type === "main") return `<p class="muted">Главная всегда первая. Её оформление — в «Настроить».</p>`;
+    if (sl.type === "text") return t + `<textarea data-f="body" data-i="${i}" placeholder="Текст страницы">${esc(sl.body || "")}</textarea>`;
+    if (sl.type === "promo") return t + `<textarea data-f="body" data-i="${i}" placeholder="Например: скидка 20% на первый сеанс">${esc(sl.body || "")}</textarea><label>Действует до</label><input type="date" data-f="until" data-i="${i}" value="${esc(sl.until || "")}">`;
+    if (sl.type === "contacts") return t + `<input data-f="phone" data-i="${i}" placeholder="Телефон" value="${esc(sl.phone || "")}"><input data-f="address" data-i="${i}" placeholder="Адрес (можно не писать — тогда только город)" value="${esc(sl.address || "")}"><textarea data-f="hours" data-i="${i}" placeholder="Часы работы, например: Пн–Пт 10:00–20:00">${esc(sl.hours || "")}</textarea>`;
+    if (sl.type === "links") return t + `<textarea data-f="items" data-i="${i}" placeholder="По одной в строке: Название — https://…&#10;ВКонтакте — https://vk.com/…&#10;Telegram — https://t.me/…">${esc(lines(sl.items))}</textarea>`;
+    if (sl.type === "video") return t + `<textarea data-f="items" data-i="${i}" placeholder="Ссылки на видео, по одной в строке (YouTube, VK, Rutube)">${esc(lines(sl.items))}</textarea>`;
+    if (sl.type === "certs") return t + `<div class="cgal">${(sl.images || []).map((x, k) => `<span><img src="${esc(x.url)}" alt=""><button data-crm="${i}:${k}" aria-label="Убрать">✕</button></span>`).join("")}<label class="cadd">＋<input type="file" accept="image/*" data-cadd="${i}" hidden></label></div>`;
+    if (sl.type === "prices") return t + `<p class="muted">Услуги и цены — в «Описание, услуги, работы».</p>`;
+    if (sl.type === "works") return t + `<p class="muted">Фото добавляются прямо на этой странице, кнопкой «＋ Добавить».</p>`;
+    if (sl.type === "about") return t + `<p class="muted">Текст «О себе» — в «Описание, услуги, работы».</p>`;
+    return t;
+  };
+  const draw = () => {
+    app.innerHTML = `<button class="linkback" id="pback">← Моя страница</button><h1>Мой кабинет</h1>
+      <p class="muted" style="margin:0 0 14px">Ваш сайт из страниц. Клиенты листают их пальцем или выбирают в меню сверху.</p>
+      <div class="pglist">${slides.map((sl, i) => `<div class="card glass pg">
+        <div class="row"><b>${i + 1}. ${esc(pageTitle(sl, profile))}</b><span class="muted" style="font-size:12px">${esc(SLIDE_TYPES[sl.type])}</span>
+          ${i ? `<span class="pgbtn"><button data-mv="${i}" data-d="-1" ${i < 2 ? "disabled" : ""} aria-label="Выше">↑</button><button data-mv="${i}" data-d="1" ${i === slides.length - 1 ? "disabled" : ""} aria-label="Ниже">↓</button><button data-rm="${i}" aria-label="Удалить">✕</button></span>` : ""}</div>
+        <div class="pgf">${fields(sl, i)}</div></div>`).join("")}</div>
+      <h2 style="margin:18px 0 8px">Добавить страницу</h2>
+      <div class="ptags">${PAGE_KINDS.map(k => `<button class="chip" data-add="${k}">＋ ${SLIDE_TYPES[k]}</button>`).join("")}</div>
+      <button class="btn" id="psave" style="margin-top:18px">Сохранить</button><div class="err" id="perr"></div>`;
+    app.querySelector("#pback").onclick = () => openMyPage();
+    app.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; [slides[i], slides[j]] = [slides[j], slides[i]]; draw(); });
+    app.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { slides.splice(+b.dataset.rm, 1); draw(); });
+    app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { slides.push({ type: b.dataset.add }); draw(); window.scrollTo(0, document.body.scrollHeight); });
+    app.querySelectorAll("[data-f]").forEach(x => x.oninput = () => { const sl = slides[+x.dataset.i], f = x.dataset.f;
+      if (f === "items") sl.items = parse(x.value); else sl[f] = x.value; });
+    app.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { const [i, k] = b.dataset.crm.split(":").map(Number); slides[i].images.splice(k, 1); draw(); });
+    app.querySelectorAll("[data-cadd]").forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const er = app.querySelector("#perr"); er.textContent = "Загружаю…";
+      try { const url = await upload(f, "cert"); const sl = slides[+inp.dataset.cadd]; (sl.images = sl.images || []).push({ url }); er.textContent = ""; draw(); } catch(e){ showErr(er, e); } });
+    app.querySelector("#psave").onclick = async () => { const er = app.querySelector("#perr"); er.textContent = "Сохраняю…";
+      const { error } = await sb.from("profiles").update({ slides }).eq("id", me.id);
+      if (error) return showErr(er, error);
+      profile.slides = slides; const c = mastersCache.find(x => x.id === me.id); if (c) c.slides = slides; openMyPage(); };
+  };
+  draw();
+}
 /* кабинет администратора: найти человека и поменять ему лимит фото работ */
 async function viewAdmin(){
   if (!profile?.is_admin) return openMyPage();
