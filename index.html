@@ -1224,6 +1224,9 @@ async function viewMaster(id){
   if (D.wrp == null) D.wrp = { soft:8, rounded:20, round:40 }[D.wr] || 0;
 
   let slides = (m.slides?.length ? m.slides : DEFAULT_SLIDES).filter(x => SLIDE_TYPES[x.type]);
+  /* обычный пользователь (ещё нет объявлений): только главная страница; мастером становится, разместив объявление */
+  const basic = mine && !profile?.is_master;
+  if (basic) slides = [{ type: "main" }];
   if (slides[0]?.type !== "main") slides = [{type:"main"}, ...slides.filter(x => x.type !== "main")];
   const svcMeta = s => [s.duration_min ? s.duration_min + " мин" : "", m.show_prices ? money(s.price) : ""].filter(Boolean).join(" · ");
   const board = title => m.services.length ? `<div class="board">${title ? `<div class="bt"><span class="tx">${title}</span></div>` : ""}<div class="blist">${m.services.map(s =>
@@ -1241,8 +1244,9 @@ async function viewMaster(id){
       <div class="acts">${mine ? `
         <button class="main" id="myBook" data-b="book"><span class="tx">Мои записи</span></button>
         <button class="mb on-img" id="myMsgs" data-b="consult">${IC.chat} <span class="tx">Сообщения</span></button>
+        ${basic ? `<button class="mb on-img" id="myPost" data-b="svc">＋ <span class="tx">Разместить объявление</span></button>` : `
         <button class="mb on-img" id="myPhotos" data-b="svc">${IC.img} <span class="tx">Мои фото</span></button>
-        <button class="mb on-img" id="myList" data-b="svc">${IC.list} <span class="tx">Мои объявления</span></button>` : `
+        <button class="mb on-img" id="myList" data-b="svc">${IC.list} <span class="tx">Мои объявления</span></button>`}` : `
         <button class="main" id="book" data-b="book"><span class="tx">Записаться</span></button>
         <button class="mb on-img" data-sheet="consult" data-b="consult">${IC.chat} <span class="tx">Консультация</span></button>
         ${D.services === "board" ? "" : `<button class="mb on-img" data-sheet="prices" data-b="svc">${IC.list} <span class="tx">${m.show_prices ? "Услуги и цены" : "Услуги"}</span></button>`}
@@ -1385,6 +1389,7 @@ async function viewMaster(id){
   const mm = app.querySelector("#myMsgs"); if (mm) mm.onclick = () => viewOrders("chat");
   /* «Мои фото» — к слайду с работами, там их добавляют, открывают и удаляют; если такого слайда нет — в настройки страницы */
   const ml = app.querySelector("#myList"); if (ml) ml.onclick = () => viewMyListings();
+  const mp = app.querySelector("#myPost"); if (mp) mp.onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewPost("sphere"); };
   /* у человека несколько объявлений — листаются как альбом */
   const hl = app.querySelector("#hisList");
   if (hl) hl.onclick = () => { const L = feedItems.filter(x => x.id === m.id && x._lid);
@@ -1532,7 +1537,7 @@ function designSheet(m, D, slides){
     const head = dTab ? `<div class="dhead"><button class="dback" data-tab="">‹ Все настройки</button><b>${D_TABS.find(x => x[0] === dTab)[1]}</b></div>`
       : `<div class="dhead"><b>Что настроить?</b></div>`;
     dp.innerHTML = `<button class="dx" id="dclose" aria-label="Закрыть">✕</button>${head}
-      <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
+      <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.filter(([k]) => profile?.is_master || !["info", "menu"].includes(k)).map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
       <div class="dact"><button class="btn" id="dsave">Сохранить</button><button class="btn ghost2" id="dview">Как клиент</button><button class="btn ghost2" id="dmore">Все настройки</button></div>
       <div class="note" id="dnote"></div>`;
     dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "info") return toInfo(); if (b.dataset.tab === "me") return toInfo("me"); dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
