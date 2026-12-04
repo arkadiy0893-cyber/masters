@@ -1202,11 +1202,14 @@ async function viewMaster(id){
           <div class="hinfo" data-b="info"><div class="sub tx">${esc(m.specialty || "Мастер")}${m.city ? " · " + esc(m.city) : ""}</div>
           <div class="score">${smiley(m.rating, 20)} <span class="tx">${scoreLabel(m.rating)}</span></div></div></div>
       </div>
-      <div class="acts">
+      <div class="acts">${mine ? `
+        <button class="main" id="myBook" data-b="book"><span class="tx">Мои записи</span></button>
+        <button class="mb on-img" id="myMsgs" data-b="consult">${IC.chat} <span class="tx">Сообщения</span></button>
+        <button class="mb on-img" id="myPhotos" data-b="svc">${IC.img} <span class="tx">Мои фото</span></button>` : `
         <button class="main" id="book" data-b="book"><span class="tx">Записаться</span></button>
         <button class="mb on-img" data-sheet="consult" data-b="consult">${IC.chat} <span class="tx">Консультация</span></button>
         ${D.services === "board" ? "" : `<button class="mb on-img" data-sheet="prices" data-b="svc">${IC.list} <span class="tx">${m.show_prices ? "Услуги и цены" : "Услуги"}</span></button>`}
-        ${D.services === "board" ? `<div class="on-img bwrap" data-b="svc">${board(m.show_prices ? "Услуги и цены" : "Услуги")}</div>` : ""}
+        ${D.services === "board" ? `<div class="on-img bwrap" data-b="svc">${board(m.show_prices ? "Услуги и цены" : "Услуги")}</div>` : ""}`}
       </div>
       ${slides.length > 1 ? `<div class="hint">Листайте →</div>` : ""}
       <div class="note" id="note"></div>`;
@@ -1339,6 +1342,13 @@ async function viewMaster(id){
     if (!stories?.length) return mine ? go("page") : null;
     openStories(m, stories, () => { app.querySelector("#sava").className = "storyava seen"; }, mine ? null : sheets.book);
   };
+  /* своя страница: вместо «Записаться» и «Консультации» — свои записи и сообщения */
+  const mb = app.querySelector("#myBook"); if (mb) mb.onclick = () => viewOrders("book");
+  const mm = app.querySelector("#myMsgs"); if (mm) mm.onclick = () => viewOrders("chat");
+  /* «Мои фото» — к слайду с работами, там их добавляют, открывают и удаляют; если такого слайда нет — в настройки страницы */
+  const mf = app.querySelector("#myPhotos"); if (mf) mf.onclick = () => { const wi = slides.findIndex(x => x.type === "works");
+    if (wi >= 0) { const tr = app.querySelector("#slides"); if (app.querySelector(".mp")?.dataset.dir === "v") tr.scrollTo({ top: wi * tr.clientHeight, behavior: "smooth" }); else tr.scrollTo({ left: wi * tr.clientWidth, behavior: "smooth" }); }
+    else go("page"); };
   const bk = app.querySelector("#book"); if (bk) bk.onclick = mine ? () => { const n = app.querySelector("#note"); if (n) n.textContent = "Так кнопку «Записаться» видят клиенты."; } : preview ? pvNote : sheets.book;
   const ed = app.querySelector("#edit"); if (ed) ed.onclick = () => designSheet(m, D, slides);
   const ex = app.querySelector("#exitpv"); if (ex) ex.onclick = () => { previewAsClient = false; viewMaster(m.id); };
@@ -1829,12 +1839,18 @@ function viewBook(master, service){
 /* ---------- Заказы ---------- */
 const ORDER_SELECT = "*, client:profiles!orders_client_id_fkey(id, display_name, cover_url, theme), master:profiles!orders_master_id_fkey(id, display_name, cover_url, theme), service:services(title, price)";
 
-async function viewOrders(){
-  app.innerHTML = `<button class="linkback" onclick="go('profile')">← Профиль</button><h1>Мои записи и сообщения</h1><p class="muted">Загрузка…</p>`;
-  const { data, error } = await sb.from("orders").select(ORDER_SELECT).order("created_at", { ascending:false });
+async function viewOrders(kind = "all"){
+  if (kind !== "all") remember("orders:" + kind, () => viewOrders(kind));
+  tabs.hidden = false; app.classList.remove("bleed"); window.scrollTo(0, 0);
+  const title = { all: "Мои записи и сообщения", book: "Мои записи", chat: "Сообщения" }[kind];
+  const backBtn = kind === "all" ? `<button class="linkback" onclick="go('profile')">← Профиль</button>` : `<button class="linkback" id="oback">← Моя страница</button>`;
+  const bindBack = () => { const b = app.querySelector("#oback"); if (b) b.onclick = () => goBack(() => openMyPage()); };
+  app.innerHTML = backBtn + `<h1>${title}</h1><p class="muted">Загрузка…</p>`; bindBack();
+  const { data: all, error } = await sb.from("orders").select(ORDER_SELECT).order("created_at", { ascending:false });
   if (error) return app.innerHTML = `<div class="err">${esc(error.message)}</div>`;
-  if (!data.length) return app.innerHTML = `<button class="linkback" onclick="go('profile')">← Профиль</button><h1>Мои записи и сообщения</h1><div class="card glass muted">Записей пока нет. Выберите мастера на главной и нажмите «Записаться».</div>`;
-  app.innerHTML = `<button class="linkback" onclick="go('profile')">← Профиль</button><h1 style="margin-bottom:16px">Мои записи и сообщения</h1><div class="olist">` + data.map(o => {
+  const data = (all || []).filter(o => kind === "all" || (kind === "chat" ? !o.service : !!o.service));
+  if (!data.length) { app.innerHTML = backBtn + `<h1>${title}</h1><div class="card glass muted">${kind === "chat" ? "Сообщений пока нет. Здесь будут вопросы клиентов и ваши переписки с мастерами." : "Записей пока нет. Здесь будут клиенты, которые записались к вам, и ваши записи к другим мастерам."}</div>`; return bindBack(); }
+  app.innerHTML = backBtn + `<h1 style="margin-bottom:16px">${title}</h1><div class="olist">` + data.map(o => {
     const iAmMaster = o.master_id === me.id, other = iAmMaster ? o.client : o.master;
     return `<div class="card glass" data-open="${o.id}">
       <img class="thumb" src="${other ? coverOf(other) : ""}" alt="">
@@ -1843,6 +1859,7 @@ async function viewOrders(){
         <div class="muted">${iAmMaster ? "Клиент" : "Мастер"}: ${esc(other?.display_name)} · ${fmt(o.scheduled_at)}</div>
       </div></div>`;
   }).join("") + `</div>`;
+  bindBack();
   app.querySelectorAll("[data-open]").forEach(c => c.onclick = () => viewOrder(c.dataset.open));
 }
 
