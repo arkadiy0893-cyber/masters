@@ -98,6 +98,14 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .lact,.lconf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
 .lred{color:#d0392b}
 .lconf .btn.lred{background:#e5483b;color:#fff}
+.composer{display:flex;gap:8px;align-items:center;margin-top:10px}
+.composer input{flex:1;min-width:0;margin:0}
+.cbtn{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--glass-border);background:var(--glass);color:inherit;display:grid;place-items:center;cursor:pointer;padding:0}
+.recbar{display:flex;gap:8px;align-items:center;margin-top:10px}
+.recbar .dot{width:12px;height:12px;border-radius:50%;background:#e5483b;animation:recp 1s ease-in-out infinite}
+@keyframes recp{50%{opacity:.3}}
+.msg .mimg{display:block;max-width:220px;max-height:280px;border-radius:12px;margin-top:4px;cursor:zoom-in}
+.msg .maud{display:block;width:230px;max-width:100%;height:40px;margin-top:4px}
 .chip.tagx{display:inline-flex;align-items:center;gap:6px;padding-right:6px;cursor:default}
 .chip.tagx button{border:0;background:rgba(127,127,127,.28);color:inherit;width:22px;height:22px;border-radius:50%;font-size:11px;line-height:1;cursor:pointer;opacity:.55;padding:0;transition:opacity .15s}
 .chip.tagx:hover button,.chip.tagx button:focus-visible{opacity:1}
@@ -1904,7 +1912,7 @@ async function viewOrder(id){
   if (iAmMaster && o.status === "confirmed") actions.push(["done","Выполнен",""]);
   if (o.status === "new" || o.status === "confirmed") actions.push(["cancelled","Отменить","danger"]);
   app.innerHTML = `
-    <button class="linkback" id="back">← Все заказы</button>
+    <button class="linkback" id="back">← Назад</button>
     <div class="card glass">
       <div class="row" style="align-items:flex-start">
         <img class="thumb" src="${other ? coverOf(other) : ""}" alt="">
@@ -1920,12 +1928,15 @@ async function viewOrder(id){
     <div class="card glass">
       <h3 style="margin-bottom:8px">Переписка</h3>
       <div class="chat" id="chat"><span class="muted">Загрузка…</span></div>
-      <div class="row" style="margin-top:10px">
-        <input id="text" placeholder="Сообщение" aria-label="Сообщение">
-        <button class="btn sm" id="send">Отправить</button>
+      <div class="composer" id="composer">
+        <label class="cbtn" title="Фото" aria-label="Отправить фото">${IC.img}<input type="file" id="cphoto" accept="image/*" hidden></label>
+        <input id="text" placeholder="Сообщение" aria-label="Сообщение" autocomplete="off">
+        <button class="cbtn mic" id="mic" aria-label="Записать голосовое"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="btn sm" id="send" hidden>Отправить</button>
       </div>
+      <div class="recbar" id="recbar" hidden><span class="dot"></span><span id="rectime">0:00</span><span class="muted" style="flex:1">Идёт запись…</span><button class="btn sm glassy" id="recx">Отмена</button><button class="btn sm" id="recok">Отправить</button></div>
     </div>`;
-  app.querySelector("#back").onclick = () => go("orders");
+  app.querySelector("#back").onclick = () => goBack(() => viewOrders("all"));
   app.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
     const { error } = await sb.from("orders").update({ status: b.dataset.st }).eq("id", id);
     if (error) return showErr(app.querySelector("#err"), error);
@@ -1938,7 +1949,12 @@ async function viewOrder(id){
     if (chat.querySelector(".muted")) chat.innerHTML = "";
     const d = document.createElement("div");
     d.className = "msg" + (m.sender_id === me.id ? " mine" : "");
-    d.innerHTML = `<small>${esc(names[m.sender_id] || "")} · ${fmt(m.created_at)}</small>${esc(m.body)}`;
+    const safe = u => u && /^(https:|blob:|data:)/.test(u) ? esc(u) : "";
+    d.innerHTML = `<small>${esc(names[m.sender_id] || "")} · ${fmt(m.created_at)}</small>`
+      + (m.image_url && safe(m.image_url) ? `<img class="mimg" src="${safe(m.image_url)}" alt="Фото">` : "")
+      + (m.audio_url && safe(m.audio_url) ? `<audio class="maud" controls preload="metadata" src="${safe(m.audio_url)}"></audio>` : "")
+      + (m.body ? `<div>${esc(m.body)}</div>` : "");
+    const im = d.querySelector(".mimg"); if (im) im.onclick = () => workViewer([{ id: m.id, image_url: m.image_url }], 0, "warm");
     chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
   };
   const { data: msgs } = await sb.from("messages").select("*").eq("order_id", id).order("created_at");
@@ -1949,15 +1965,45 @@ async function viewOrder(id){
     .on("postgres_changes", { event:"UPDATE", schema:"public", table:"orders", filter:`id=eq.${id}` }, () => viewOrder(id))
     .subscribe();
   const input = app.querySelector("#text");
-  const send = async () => {
-    const body = input.value.trim(); if (!body) return;
-    input.value = "";
-    const { data, error } = await sb.from("messages").insert({ order_id: Number(id), sender_id: me.id, body }).select().single();
-    if (error) return showErr(app.querySelector("#err"), error);
+  const err = app.querySelector("#err"), sendB = app.querySelector("#send"), micB = app.querySelector("#mic");
+  const post = async row => {
+    const { data, error } = await sb.from("messages").insert({ order_id: Number(id), sender_id: me.id, body: "", ...row }).select().single();
+    if (error) return showErr(err, error);
     add(data);
   };
-  app.querySelector("#send").onclick = send;
+  const send = async () => { const body = input.value.trim(); if (!body) return; input.value = ""; toggle(); post({ body }); };
+  /* пустое поле — микрофон, есть текст — «Отправить» */
+  const toggle = () => { const t = !!input.value.trim(); sendB.hidden = !t; micB.hidden = t; };
+  input.oninput = toggle;
+  sendB.onclick = send;
   input.onkeydown = e => { if (e.key === "Enter") send(); };
+  /* фото в переписку */
+  app.querySelector("#cphoto").onchange = async e => { const f = e.target.files[0]; if (!f) return; err.textContent = "Отправляю фото…";
+    try { const url = await upload(f, "chat"); err.textContent = ""; post({ image_url: url }); } catch(x){ showErr(err, x); } };
+  /* голосовое: нажали микрофон — идёт запись, «Отправить» — уходит, «Отмена» — стирается */
+  const bar = app.querySelector("#recbar"), comp = app.querySelector("#composer"), tm = app.querySelector("#rectime");
+  let rec = null, chunks = [], t0 = 0, tick = null, cancelled = false;
+  const stopUi = () => { clearInterval(tick); bar.hidden = true; comp.hidden = false; };
+  micB.onclick = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return err.textContent = "Этот браузер не умеет записывать голос. Попробуйте Chrome или Safari.";
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch(x){ return err.textContent = "Нет доступа к микрофону. Разрешите его в настройках браузера для этого сайта."; }
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"].find(t => MediaRecorder.isTypeSupported?.(t)) || "";
+    rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 24000 } : undefined); chunks = []; cancelled = false;
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => { stream.getTracks().forEach(x => x.stop()); stopUi(); if (cancelled || !chunks.length) return;
+      const blob = new Blob(chunks, { type: rec.mimeType || type || "audio/webm" }), ext = /mp4/.test(blob.type) ? "m4a" : /ogg/.test(blob.type) ? "ogg" : "webm";
+      err.textContent = "Отправляю голосовое…";
+      try { const path = `${me.id}/voice-${Date.now()}.${ext}`;
+        const { error } = await sb.storage.from("media").upload(path, blob, { contentType: blob.type }); if (error) throw error;
+        const url = sb.storage.from("media").getPublicUrl(path).data.publicUrl; err.textContent = ""; post({ audio_url: url }); }
+      catch(x){ showErr(err, x); } };
+    rec.start(); t0 = Date.now(); comp.hidden = true; bar.hidden = false; tm.textContent = "0:00";
+    tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      if (s >= 300) rec.state === "recording" && rec.stop(); }, 250);   // не длиннее 5 минут
+  };
+  app.querySelector("#recok").onclick = () => rec && rec.state === "recording" && rec.stop();
+  app.querySelector("#recx").onclick = () => { cancelled = true; rec && rec.state === "recording" ? rec.stop() : stopUi(); };
 }
 
 /* ---------- Профиль ---------- */
