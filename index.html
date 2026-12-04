@@ -85,6 +85,11 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 /* лента */
 .search{display:flex;align-items:center;gap:10px;border-radius:999px;padding:4px 6px 4px 16px;margin:14px 0 16px}
 .search input{border:0;background:none;padding:10px 0}
+.chip.tagx{display:inline-flex;align-items:center;gap:6px;padding-right:6px;cursor:default}
+.chip.tagx button{border:0;background:rgba(127,127,127,.28);color:inherit;width:22px;height:22px;border-radius:50%;font-size:11px;line-height:1;cursor:pointer;opacity:.55;padding:0;transition:opacity .15s}
+.chip.tagx:hover button,.chip.tagx button:focus-visible{opacity:1}
+@media (hover:none){.chip.tagx button{opacity:.85}}
+#psug u{text-decoration:none;font-weight:700}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}
 .chip{flex:none;border-radius:999px;padding:8px 15px;font-size:14px;cursor:pointer;border:1px solid var(--glass-border);background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -1330,7 +1335,7 @@ const DESIGN_OPTS = {
 const PAL = ["#ffffff","#f3e2c7","#ffd6a5","#ffadad","#ff6b6b","#e63946","#ff9f1c","#ffd60a","#b5e48c","#52b788","#2d6a4f","#90e0ef","#00b4d8","#0077b6","#3a0ca3","#7209b7","#cdb4db","#f72585","#8d6e63","#6d4c41","#9e9e9e","#495057","#1d1a18","#000000"];
 const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, "0"); return "#" + f(0) + f(8) + f(4); };
-const D_TABS = [["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"]];
+const D_TABS = [["info","Описание, услуги, работы","✎"],["photos","Фото","▣"],["text","Текст","Аа"],["oc","Окантовка","◯"],["size","Размер кнопок","↔"],["opacity","Заливка кнопок","◐"],["shape","Форма","⬭"],["theme","Тема","●"],["layout","Расставить","✥"],["menu","Меню слайдов","☰"]];
 let dTab = null, nSub = "color", tEl = null;
 const NAME_FONTS = [["","Обычный","system-ui,sans-serif"],["Montserrat","Montserrat","Montserrat,sans-serif"],["Playfair","Playfair","'Playfair Display',Georgia,serif"],["Lora","Lora","Lora,Georgia,serif"],["Comfortaa","Comfortaa","Comfortaa,sans-serif"],["Oswald","Oswald","Oswald,sans-serif"],["Philosopher","Philosopher","Philosopher,sans-serif"],["Rubik","Rubik","Rubik,sans-serif"],["Caveat","Caveat","Caveat,cursive"],["Marck","Marck Script","'Marck Script',cursive"]];
 const nameFont = k => (NAME_FONTS.find(f => f[0] === k) || NAME_FONTS[0])[2];
@@ -1439,9 +1444,9 @@ function designSheet(m, D, slides){
       : `<div class="dhead"><b>Что настроить?</b></div>`;
     dp.innerHTML = `<button class="dx" id="dclose" aria-label="Закрыть">✕</button>${head}
       <div class="dbody">${dTab ? body() : `<div class="dgrid">${D_TABS.map(([k,n,ic]) => `<button data-tab="${k}"><span>${ic}</span>${n}</button>`).join("")}</div>`}</div>
-      <div class="dact"><button class="btn" id="dsave">Сохранить</button><button class="btn ghost2" id="dview">Как клиент</button><button class="btn ghost2" id="dmore">Слайды</button></div>
+      <div class="dact"><button class="btn" id="dsave">Сохранить</button><button class="btn ghost2" id="dview">Как клиент</button><button class="btn ghost2" id="dmore">Все настройки</button></div>
       <div class="note" id="dnote"></div>`;
-    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
+    dp.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "info") return toInfo(); dTab = b.dataset.tab || null; if (dTab === "text") tEl = null; draw(); });
     dp.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setColor(curColorKey(), b.dataset.c); dp.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); dp.querySelectorAll('[data-k="oc"]').forEach(x => x.classList.remove("on")); });
     const hue = dp.querySelector(".hue"), lig = dp.querySelector(".lig");
     if (hue){
@@ -1520,8 +1525,14 @@ function designSheet(m, D, slides){
     const ga = dp.querySelector("#galpha"); if (ga) ga.oninput = e => { D.alpha = +e.target.value; page.style.setProperty("--ga", D.alpha / 100); page.style.setProperty("--gb", (D.alpha * .3) + "px"); };
     const close = () => { arrange(page, false, D); bgEdit(page, false, D); pickMode(page, false); dp.remove(); const e2 = app.querySelector("#edit"); if (e2) e2.hidden = false; };
     dp.querySelector("#dclose").onclick = close;
-    dp.querySelector("#dmore").onclick = () => go("page");
+    dp.querySelector("#dmore").onclick = () => toInfo();
     dp.querySelector("#dview").onclick = () => { m.design = { ...D }; previewAsClient = true; viewMaster(m.id); };
+    /* к настройкам страницы (описание, услуги, работы, слайды): дизайн сначала сохраняем, чтобы ничего не пропало */
+    async function toInfo(){
+      m.design = { ...D };
+      await sb.from("profiles").update({ design: m.design, theme: m.theme, avatar_url: m.avatar_url || null, cover_url: m.cover_url || null, slides }).eq("id", me.id);
+      close(); go("page");
+    }
     dp.querySelector("#dsave").onclick = async () => {
       m.design = { ...D };
       const { error } = await sb.from("profiles").update({ design: m.design, theme: m.theme, avatar_url: m.avatar_url || null, cover_url: m.cover_url || null, slides }).eq("id", me.id);
@@ -1925,16 +1936,18 @@ function viewPost(step = "start"){
   let h;
   if (step === "start") h = `<div class="pstart">
       <button class="btn pbig" data-step="sphere">Разместить объявление</button>
-      ${profile?.is_master ? `<button class="card glass rowlink" data-page style="margin-top:18px"><span><b>Моя страница</b><span class="muted">Фото, услуги и оформление</span></span><span aria-hidden="true">›</span></button>` : ""}
+      ${profile?.is_master ? `<button class="card glass rowlink" data-page style="margin-top:18px"><span><b>Моя страница</b><span class="muted">Посмотреть и настроить</span></span><span aria-hidden="true">›</span></button>` : ""}
     </div>`;
   else if (step === "sphere") h = back("start") + `<h1>Сфера</h1><div class="ptiles">${tile("goods", "Товары", "Продать вещи или свою продукцию")}${tile("services", "Услуги", "Мастер, салон, сервис")}</div>`;
   else if (step === "goods") h = back("sphere") + `<h1>Товары</h1><div class="card glass muted">Раздел товаров сделаем следующим шагом. Пока можно разместить услуги.</div>`;
   else if (step === "services") h = back("sphere") + `<h1>Услуга</h1>
-      <input id="ptitle" placeholder="Введите название" value="${esc(post.title)}" maxlength="80" style="margin-bottom:16px">
+      <input id="ptitle" placeholder="Введите название, например: фото" value="${esc(post.title)}" maxlength="80" enterkeyhint="search" autocomplete="off" style="margin-bottom:12px">
+      <div id="psug" class="plist" hidden></div>
+      <div id="pall">
       <div class="psec">Популярные</div>
       <div class="ptiles">${POP_SPHERES.map(k => tile(k, CATS[k], "", catIcon(k))).join("")}</div>
       <div class="psec">Все по алфавиту</div>
-      <div class="plist">${Object.keys(SVC_TREE).sort((a, b) => CATS[a].localeCompare(CATS[b], "ru")).map(k => `<button class="prow" data-pick="${k}"><span class="pic">${catIcon(k).replace('width="28" height="28"', 'width="22" height="22"')}</span>${esc(CATS[k])}<span aria-hidden="true">›</span></button>`).join("")}</div>`;
+      <div class="plist">${Object.keys(SVC_TREE).sort((a, b) => CATS[a].localeCompare(CATS[b], "ru")).map(k => `<button class="prow" data-pick="${k}"><span class="pic">${catIcon(k).replace('width="28" height="28"', 'width="22" height="22"')}</span>${esc(CATS[k])}<span aria-hidden="true">›</span></button>`).join("")}</div></div>`;
   else if (step === "subs") h = back("services") + `<h1>${esc(CATS[post.cat])}</h1><div class="ptiles">${Object.entries(node.subs).map(([k, s]) => tile(k, s.name, s.hint)).join("")}</div>`;
   else if (step === "tags") {
     const all = [...new Set([...(leaf?.tags || []), ...post.tags])].sort((a, b) => a.localeCompare(b, "ru"));
@@ -1952,8 +1965,25 @@ function viewPost(step = "start"){
   app.innerHTML = h;
   app.querySelectorAll("[data-to]").forEach(b => b.onclick = () => viewPost(b.dataset.to));
   app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [] }; viewPost(b.dataset.step); });
-  app.querySelectorAll("[data-page]").forEach(b => b.onclick = () => go("page"));
-  const ti = app.querySelector("#ptitle"); if (ti) ti.oninput = () => post.title = ti.value;
+  app.querySelectorAll("[data-page]").forEach(b => b.onclick = () => openMyPage());
+  const ti = app.querySelector("#ptitle");
+  if (ti) {
+    const sug = app.querySelector("#psug"), all = app.querySelector("#pall");
+    /* набрали «ф» — сразу все услуги на «ф»; «фо» — на «фо». Enter — всё, где встречается слово */
+    const show = full => { post.title = ti.value; const q = normQ(ti.value.trim());
+      if (!q) { sug.hidden = true; all.hidden = false; return; }
+      const hits = findSvc(q, full);
+      sug.innerHTML = (full ? `<div class="psec" style="margin-top:0">Всё по запросу «${esc(ti.value.trim())}»</div>` : "")
+        + (hits.length ? hits.map((x, i) => `<button class="prow" data-hit="${i}"><span class="pic">${catIcon(x.cat).replace('width="28" height="28"', 'width="22" height="22"')}</span><span style="flex:1;min-width:0"><b style="font-weight:500">${hl(x.t, q)}</b><small class="muted" style="display:block">${esc(x.where)}</small></span><span aria-hidden="true">›</span></button>`).join("")
+          : `<div class="muted" style="padding:10px 4px">${full ? "Ничего не нашли. Выберите сферу ниже — или впишите своё название на следующем шаге." : "Нет услуг на эти буквы. Нажмите Enter, чтобы искать по всему тексту."}</div>`);
+      sug.hidden = false; all.hidden = !!hits.length;
+      sug.querySelectorAll("[data-hit]").forEach(b => b.onclick = () => { const x = hits[+b.dataset.hit];
+        post.cat = x.cat; post.sub = x.sub; post.tags = x.tag ? [x.tag] : [];
+        viewPost(SVC_TREE[x.cat].subs && !x.sub ? "subs" : "tags"); }); };
+    ti.oninput = () => show(false);
+    ti.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); show(true); ti.blur(); } };
+    if (ti.value.trim()) show(false);
+  }
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
     const k = b.dataset.pick;
     if (step === "sphere") return viewPost(k);
@@ -1974,6 +2004,42 @@ function viewPost(step = "start"){
   if (nx) nx.onclick = () => viewProfile("page", { category: post.cat, sub: post.sub, tags: post.tags.slice(), specialty: post.title.trim() });
 }
 const tagsOf = m => (m?.design?.tags) || [];
+/* поиск по всем услугам из всех сфер */
+const normQ = v => v.toLowerCase().replace(/ё/g, "е");
+let SVC_INDEX = null;
+function svcIndex(){
+  if (SVC_INDEX) return SVC_INDEX;
+  const out = [], seen = new Set();
+  for (const [cat, node] of Object.entries(SVC_TREE)) {
+    const leaves = node.subs ? Object.entries(node.subs) : [[null, node]];
+    out.push({ t: CATS[cat], cat, sub: null, tag: null, where: "Вся сфера" });
+    for (const [sub, lf] of leaves) {
+      if (sub) out.push({ t: lf.name, cat, sub, tag: null, where: CATS[cat] });
+      for (const t of lf.tags) { const k = t + "|" + cat; if (seen.has(k)) continue; seen.add(k);
+        out.push({ t, cat, sub, tag: t, where: CATS[cat] + (sub ? " · " + lf.name : "") }); }
+    }
+  }
+  return SVC_INDEX = out;
+}
+const wordStart = (n, q) => n.split(/[\s\-–(]+/).some(w => w.startsWith(q));
+function findSvc(q, full){
+  const r = svcIndex().map(x => { const n = normQ(x.t);
+    const rank = n.startsWith(q) ? 0 : wordStart(n, q) ? 1 : full && n.includes(q) ? 2 : -1;
+    return { ...x, rank }; }).filter(x => x.rank >= 0);
+  return r.sort((a, b) => a.rank - b.rank || a.t.localeCompare(b.t, "ru")).slice(0, full ? 200 : 40);
+}
+function hl(t, q){ const n = normQ(t); let i = -1;
+  if (n.startsWith(q)) i = 0;
+  else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
+  if (i < 0) i = n.indexOf(q);
+  return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
+/* «Моя страница»: сразу сама страница, как её видят клиенты; настройки — через «Настроить дизайн» */
+async function openMyPage(){
+  const { data } = await sb.from("profiles").select("id, display_name, city, specialty, bio, avatar_url, cover_url, theme, design, slides, category, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)").eq("id", me.id).single();
+  if (!data) return go("page");
+  mastersCache = [data, ...mastersCache.filter(x => x.id !== me.id)];
+  viewMaster(me.id);
+}
 
 /* mode "me" — «Профиль»: личные данные; mode "page" — «＋»: своя страница мастера или магазина */
 async function viewProfile(mode = "me", init = null){
@@ -1981,7 +2047,7 @@ async function viewProfile(mode = "me", init = null){
   await loadProfile();
   const p = profile || {}, pg = mode === "page";
   if (pg) setTab("mine");
-  const tags = init?.tags || tagsOf(p), sub = init ? init.sub : p.design?.sub, catSel = init?.category || p.category;
+  const tags = [...(init?.tags || tagsOf(p))], sub = init ? init.sub : p.design?.sub, catSel = init?.category || p.category;
   let theme = p.theme || "warm";
   app.innerHTML = pg ? `
     <h1 style="margin-bottom:4px">Моя страница</h1>
@@ -2000,7 +2066,7 @@ async function viewProfile(mode = "me", init = null){
       <div id="slEd"></div>
       <div class="chips" style="margin:8px 0 0;flex-wrap:wrap">${["prices","about","works","text"].map(k => `<button class="chip" data-addsl="${k}">+ ${SLIDE_TYPES[k]}</button>`).join("")}</div>
       <label>Разделы, где вас найдут</label>
-      <div class="ptags">${tags.length ? tags.map(t => `<span class="chip on">${esc(t)}</span>`).join("") : `<span class="muted">Пока не выбраны</span>`}<button class="chip" id="retag">Изменить</button></div>
+      <div class="ptags" id="mytags">${tags.map(t => `<span class="chip on tagx">${esc(t)}<button type="button" data-untag="${esc(t)}" aria-label="Убрать раздел ${esc(t)}">✕</button></span>`).join("")}<button class="chip" id="retag">＋ Добавить</button></div>
       <label for="cat">Сфера</label><select id="cat">${Object.entries(CATS).map(([k,n]) => `<option value="${k}" ${catSel===k?"selected":""}>${n}</option>`).join("")}</select>
       <label for="sp">Специализация</label><input id="sp" value="${esc(p.specialty || init?.specialty || "")}" placeholder="Например: массаж, ремонт ванных, магазин косметики">
       <label for="bio">О себе</label><textarea id="bio" placeholder="Пара предложений для клиентов">${esc(p.bio)}</textarea>
@@ -2077,12 +2143,13 @@ async function viewProfile(mode = "me", init = null){
   };
   const sv = app.querySelector("#save"); if (sv) sv.onclick = async () => { if (await save()) viewProfile(mode); };
   const mk = app.querySelector("#mkShop");
-  if (mk) mk.onclick = async () => { mk.disabled = true; if (await save(true)) { await viewProfile("page"); window.scrollTo(0, 0); } else mk.disabled = false; };
+  if (mk) mk.onclick = async () => { mk.disabled = true; if (await save(true)) { await loadProfile(); openMyPage(); } else mk.disabled = false; };
+  app.querySelectorAll("[data-untag]").forEach(b => b.onclick = () => { const i = tags.indexOf(b.dataset.untag); if (i >= 0) tags.splice(i, 1); b.parentElement.remove(); });
   const rt = app.querySelector("#retag");
   if (rt) rt.onclick = () => { post = { title: app.querySelector("#sp").value, cat: app.querySelector("#cat").value, sub, tags: tags.slice() };
     viewPost(SVC_TREE[post.cat] ? (SVC_TREE[post.cat].subs ? "subs" : "tags") : "services"); };
   const to = (sel, tab) => { const b = app.querySelector(sel); if (b) b.onclick = () => go(tab); };
-  to("#toOrders", "orders"); to("#toPage", p.is_master ? "page" : "mine");
+  to("#toOrders", "orders"); const tp = app.querySelector("#toPage"); if (tp) tp.onclick = () => p.is_master ? openMyPage() : go("mine");
   const pv = app.querySelector("#preview");
   if (pv) pv.onclick = async () => {
     if (!(await save())) return;
