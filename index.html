@@ -1765,16 +1765,10 @@ async function viewProfile(mode = "me"){
   let theme = p.theme || "warm";
   app.innerHTML = pg ? `
     <h1 style="margin-bottom:4px">Моя страница</h1>
-    ${p.is_master ? `<p class="muted" style="margin:0 0 16px">Так вас видят клиенты на главной. Меняйте фото, услуги и оформление.</p>` : `<div style="height:12px"></div>`}
-    ${p.is_master ? "" : `<div class="card glass">
-      <h2 style="margin-top:0">Создайте свою страницу</h2>
-      <p class="muted" style="margin:0 0 12px">Магазин, салон или частный мастер: своя страница с фото, услугами и ценами, которую увидят все на главной.</p>
-      <button class="btn" id="mkShop">Создать свою страницу</button>
-      <div class="err" id="err"></div>
-    </div>`}
-    ${p.is_master ? `
+    <p class="muted" style="margin:0 0 16px">${p.is_master ? "Так вас видят клиенты на главной. Меняйте фото, услуги и оформление." : "Заполните страницу: фото, описание, услуги или товары. На главной она появится, когда внизу нажмёте «Создать свою страницу»."}</p>
+    ${pg ? `
     <div class="card glass">
-      <div class="row"><h2 style="margin:0">Моя страница</h2><button class="btn sm glassy" id="preview">Посмотреть</button></div>
+      <div class="row"><h2 style="margin:0">${p.is_master ? "Моя страница" : "Черновик страницы"}</h2><button class="btn sm glassy" id="preview">Посмотреть</button></div>
       <label>Оформление</label>
       <div class="themes">${Object.entries(THEMES).map(([k,t]) => `<button class="th ${k===theme?"on":""}" data-theme="${k}" style="background:${t.bg};color:${t.text}"><img src="${art(me.id, k, 240, 320)}" alt=""><span>${t.name}</span></button>`).join("")}</div>
       <label for="cover">Фон вашей страницы</label>
@@ -1788,12 +1782,16 @@ async function viewProfile(mode = "me"){
       <label for="cat">Сфера</label><select id="cat">${Object.entries(CATS).map(([k,n]) => `<option value="${k}" ${p.category===k?"selected":""}>${n}</option>`).join("")}</select>
       <label for="sp">Специализация</label><input id="sp" value="${esc(p.specialty)}" placeholder="Например: массаж, ремонт ванных, магазин косметики">
       <label for="bio">О себе</label><textarea id="bio" placeholder="Пара предложений для клиентов">${esc(p.bio)}</textarea>
-      <div class="stack"><button class="btn" id="save">Сохранить</button></div>
-      <div class="err" id="err"></div>
+      ${p.is_master ? `<div class="stack"><button class="btn" id="save">Сохранить</button></div><div class="err" id="err"></div>` : ""}
     </div>
     <div id="stories"></div>
     <div id="works"></div>
-    <div id="svc"></div>` : ""}` : `
+    <div id="svc"></div>
+    ${p.is_master ? "" : `<div class="card glass publish">
+      <p class="muted" style="margin:0 0 12px">Всё готово? После этого вашу страницу увидят все на главной.</p>
+      <button class="btn" id="mkShop">Создать свою страницу</button>
+      <div class="err" id="err"></div>
+    </div>`}` : ""}` : `
     <h1 style="margin-bottom:4px">Здравствуйте${p.display_name ? ", " + esc(p.display_name.split(" ")[0]) : ""}!</h1>
     <p class="muted" style="margin:0 0 16px">Это ваш личный кабинет${me?.email ? " · " + esc(me.email) : ""}</p>
     <div class="card glass">
@@ -1832,7 +1830,7 @@ async function viewProfile(mode = "me"){
     el.onchange = async () => {
       const f = el.files[0]; if (!f) return;
       err.textContent = "Загружаю фото…";
-      try { const url = await upload(f, kind); set(url); app.querySelector(imgSel).src = url; err.textContent = "Фото загружено. Нажмите «Сохранить»."; }
+      try { const url = await upload(f, kind); set(url); app.querySelector(imgSel).src = url; err.textContent = p.is_master ? "Фото загружено. Нажмите «Сохранить»." : "Фото загружено. Когда всё заполните, нажмите «Создать свою страницу»."; }
       catch(e){ showErr(err, e); }
     };
   };
@@ -1845,7 +1843,7 @@ async function viewProfile(mode = "me"){
       city: app.querySelector("#ct").value.trim() || null
     };
     if (makeMaster) upd.is_master = true;
-    if (pg && p.is_master) Object.assign(upd, {
+    if (pg) Object.assign(upd, {
       theme, slides, category: app.querySelector("#cat").value, show_prices: app.querySelector("#shp").checked, cover_url: coverUrl || null, avatar_url: avatarUrl || null,
       specialty: app.querySelector("#sp").value.trim() || null,
       bio: app.querySelector("#bio").value.trim() || null
@@ -1856,7 +1854,7 @@ async function viewProfile(mode = "me"){
   };
   const sv = app.querySelector("#save"); if (sv) sv.onclick = async () => { if (await save()) viewProfile(mode); };
   const mk = app.querySelector("#mkShop");
-  if (mk) mk.onclick = async () => { if (await save(true)) { await viewProfile("page"); window.scrollTo(0, 0); } };
+  if (mk) mk.onclick = async () => { mk.disabled = true; if (await save(true)) { await viewProfile("page"); window.scrollTo(0, 0); } else mk.disabled = false; };
   const to = (sel, tab) => { const b = app.querySelector(sel); if (b) b.onclick = () => go(tab); };
   to("#toOrders", "orders"); to("#toPage", "mine");
   const pv = app.querySelector("#preview");
@@ -1867,7 +1865,7 @@ async function viewProfile(mode = "me"){
     viewMaster(me.id);
   };
   const out = app.querySelector("#out"); if (out) out.onclick = () => sb.auth.signOut();
-  if (pg && p.is_master){ renderStories(); renderWorks(); renderServices(); }
+  if (pg){ renderStories(); renderWorks(); renderServices(); }
 }
 
 /* ---------- Сторис ---------- */
