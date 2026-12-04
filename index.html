@@ -86,6 +86,11 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .search{display:flex;align-items:center;gap:10px;border-radius:999px;padding:4px 6px 4px 16px;margin:14px 0 16px}
 .search input{border:0;background:none;padding:10px 0}
 .mpwait{position:fixed;inset:0;z-index:0}
+.arow{display:flex;gap:12px;align-items:flex-start}
+.arow>img{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none}
+.arow .amain{flex:1;min-width:0}
+.alim{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.alim input{width:90px;margin:0}
 .lnew{display:flex;gap:14px;align-items:flex-start;margin:4px 0 14px}
 .lnew .lprev{width:150px;flex:none;pointer-events:none}
 .lnew .lside{flex:1;min-width:0}
@@ -1251,7 +1256,7 @@ async function viewMaster(id){
       <div class="txt">${m.bio ? esc(m.bio) : "Мастер пока ничего о себе не написал."}</div>
       <div class="svc">${IC.pin}<div><div class="t">${esc(m.city || "Город не указан")}</div><div class="m">Точный адрес мастер пришлёт после записи</div></div></div>`;
     else if (sl.type === "works") inner = `<h2 class="st">${esc(sl.title || "Работы")}</h2>${works?.length || mine
-      ? `<div class="gal">${(works || []).map((w, k) => `<img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}" data-wi="${k}" draggable="false">`).join("")}${mine ? `<label class="wadd"><b>+</b>Добавить<small style="opacity:.7;font-size:11px">${(works || []).length} из ${WORK_LIMIT}</small><input type="file" accept="image/*" hidden></label>` : ""}</div>${mine && works?.length ? `<div class="whint">Коснитесь фото, чтобы открыть. Удерживайте, чтобы изменить или удалить</div>` : ""}`
+      ? `<div class="gal">${(works || []).map((w, k) => `<img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}" data-wi="${k}" draggable="false">`).join("")}${mine ? `<label class="wadd"><b>+</b>Добавить<small style="opacity:.7;font-size:11px">${(works || []).length} из ${profile?.photo_limit || WORK_LIMIT}</small><input type="file" accept="image/*" hidden></label>` : ""}</div>${mine && works?.length ? `<div class="whint">Коснитесь фото, чтобы открыть. Удерживайте, чтобы изменить или удалить</div>` : ""}`
       : `<div class="empty">Фото работ пока нет</div>`}`;
     else if (sl.type === "text") inner = `<h2 class="st">${esc(sl.title || "")}</h2><div class="txt">${esc(sl.body || "")}</div>
       ${!mine ? `<button class="main" data-sheet="book">Записаться</button>` : ""}`;
@@ -2011,7 +2016,8 @@ async function viewOrder(id){
 const WORK_LIMIT = 50;
 async function checkWorkLimit(){
   const { data } = await sb.from("works").select("id").eq("master_id", me.id);
-  if ((data || []).length >= WORK_LIMIT) throw new Error(`В бесплатном профиле можно до ${WORK_LIMIT} фото работ. Удалите старые, чтобы добавить новые.`);
+  const lim = profile?.photo_limit || WORK_LIMIT;
+  if ((data || []).length >= lim) throw new Error(lim > WORK_LIMIT ? `Можно до ${lim} фото работ. Удалите старые, чтобы добавить новые.` : `В бесплатном профиле можно до ${lim} фото работ. Удалите старые, чтобы добавить новые.`);
 }
 /* фото сжимаем перед загрузкой: длинная сторона до 1600 px, JPEG ~82% — обычно 200–400 КБ вместо 3–5 МБ */
 function shrinkImage(file, max = 1600, q = .82){
@@ -2245,6 +2251,39 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
   if (i < 0) i = n.indexOf(q);
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
+/* кабинет администратора: найти человека и поменять ему лимит фото работ */
+async function viewAdmin(){
+  if (!profile?.is_admin) return openMyPage();
+  remember("admin", () => viewAdmin()); tabs.hidden = false; stopChat(); closeSheet(); app.classList.remove("bleed"); window.scrollTo(0, 0); setTab("profile");
+  app.innerHTML = `<button class="linkback" id="aback">← Назад</button><h1>Кабинет администратора</h1>
+    <p class="muted" style="margin:0 0 12px">Обычный лимит — ${WORK_LIMIT} фото работ. Тем, кого вы приглашаете, можно поставить больше.</p>
+    <input id="aq" placeholder="Найти по имени или городу" autocomplete="off" style="margin-bottom:12px">
+    <div id="alist"><p class="muted">Загрузка…</p></div>`;
+  app.querySelector("#aback").onclick = () => goBack(() => openMyPage());
+  const [{ data: ps, error }, { data: ws }] = await Promise.all([
+    sb.from("profiles").select("id, display_name, city, specialty, is_master, photo_limit, avatar_url, theme").order("display_name"),
+    sb.from("works").select("master_id")]);
+  const box = app.querySelector("#alist");
+  if (error) { box.innerHTML = `<div class="card glass"><b>Кабинет пока не включён.</b><p class="muted">Нужно выполнить шаг SQL в Supabase.</p><div class="err">${esc(error.message)}</div></div>`; return; }
+  const cnt = {}; (ws || []).forEach(w => cnt[w.master_id] = (cnt[w.master_id] || 0) + 1);
+  const draw = () => { const q = normQ(app.querySelector("#aq").value.trim());
+    const L = ps.filter(x => !q || normQ([x.display_name, x.city, x.specialty].join(" ")).includes(q));
+    box.innerHTML = L.length ? `<div class="mylist">${L.map(x => `<div class="card glass arow" data-u="${x.id}">
+        <img src="${esc(x.avatar_url || art(x.id, x.theme || "warm", 120, 120))}" alt="">
+        <div class="amain"><b>${esc(x.display_name || "Без имени")}</b><div class="muted">${esc([x.specialty, x.city].filter(Boolean).join(" · ") || (x.is_master ? "Мастер" : "Клиент"))}</div>
+          <div class="muted" data-cnt>Фото работ: ${cnt[x.id] || 0} из ${x.photo_limit || WORK_LIMIT}</div>
+          <div class="alim"><span>Лимит</span><input type="number" min="0" max="10000" step="10" value="${x.photo_limit || WORK_LIMIT}" aria-label="Лимит фото"><button class="btn sm" data-save>Сохранить</button>
+            ${[100, 300, 1000].map(n => `<button class="btn sm glassy" data-n="${n}">${n}</button>`).join("")}</div>
+          <div class="note" data-note></div></div></div>`).join("")}</div>` : `<div class="card glass muted">Никого не нашлось.</div>`;
+    box.querySelectorAll("[data-u]").forEach(c => { const x = ps.find(y => y.id === c.dataset.u), inp = c.querySelector("input"), note = c.querySelector("[data-note]");
+      c.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { inp.value = b.dataset.n; });
+      c.querySelector("[data-save]").onclick = async () => { const v = Math.max(0, Math.min(10000, parseInt(inp.value, 10) || WORK_LIMIT));
+        note.textContent = "Сохраняю…";
+        const { error } = await sb.from("profiles").update({ photo_limit: v }).eq("id", x.id);
+        if (error) return showErr(note, error);
+        x.photo_limit = v; if (x.id === me.id) profile.photo_limit = v; c.querySelector("[data-cnt]").textContent = `Фото работ: ${cnt[x.id] || 0} из ${v}`; note.textContent = `Готово: теперь до ${v} фото.`; }; }); };
+  app.querySelector("#aq").oninput = draw; draw();
+}
 /* «Мои объявления»: у каждого своё фото, название и разделы */
 async function viewMyListings(){
   if (!me) return needLogin();
@@ -2351,6 +2390,7 @@ async function viewProfile(mode = "me", init = null){
       <div class="stack"><button class="btn" id="save">Сохранить</button></div>
       <div class="err" id="err"></div>
     </div>
+    ${p.is_admin ? `<button class="card glass rowlink" id="toAdmin"><span><b>Кабинет администратора</b><span class="muted">Пользователи и лимиты фото</span></span><span aria-hidden="true">›</span></button>` : ""}
     <button class="card glass rowlink" id="toOrders"><span><b>Мои записи и сообщения</b><span class="muted">Записи к мастерам и переписка</span></span><span aria-hidden="true">›</span></button>
     <button class="card glass rowlink" id="toPage"><span><b>Моя страница</b><span class="muted">${p.is_master ? "Фото, услуги и оформление" : "Создать страницу мастера или магазина"}</span></span><span aria-hidden="true">›</span></button>
     <button class="btn danger" id="out">Выйти</button>`;
@@ -2421,7 +2461,7 @@ async function viewProfile(mode = "me", init = null){
   if (rt) rt.onclick = () => { post = { title: app.querySelector("#sp").value, cat: app.querySelector("#cat").value, sub, tags: tags.slice() };
     viewPost(SVC_TREE[post.cat] ? (SVC_TREE[post.cat].subs ? "subs" : "tags") : "services"); };
   const to = (sel, tab) => { const b = app.querySelector(sel); if (b) b.onclick = () => go(tab); };
-  to("#toOrders", "orders"); const tp = app.querySelector("#toPage"); if (tp) tp.onclick = () => p.is_master ? openMyPage() : go("mine");
+  to("#toOrders", "orders"); const ad = app.querySelector("#toAdmin"); if (ad) ad.onclick = () => viewAdmin(); const tp = app.querySelector("#toPage"); if (tp) tp.onclick = () => p.is_master ? openMyPage() : go("mine");
   const pv = app.querySelector("#preview");
   if (pv) pv.onclick = async () => {
     if (!(await save())) return;
