@@ -967,7 +967,7 @@ const scoreLabel = s => s == null ? "Новый мастер" : s >= 3 ? "Отл
 
 function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChannel = null; } }
 
-app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); else if (e.target.closest("#meTop")) go("profile"); });
+app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); else if (e.target.closest("#meTop")) profile?.is_master ? openMyPage() : go("profile"); });
 tabs.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   go(t.dataset.tab);
