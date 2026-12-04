@@ -86,6 +86,18 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .search{display:flex;align-items:center;gap:10px;border-radius:999px;padding:4px 6px 4px 16px;margin:14px 0 16px}
 .search input{border:0;background:none;padding:10px 0}
 .mpwait{position:fixed;inset:0;z-index:0}
+.lnew{display:flex;gap:14px;align-items:flex-start;margin:4px 0 14px}
+.lnew .lprev{width:150px;flex:none;pointer-events:none}
+.lnew .lside{flex:1;min-width:0}
+.mylist{display:grid;gap:12px}
+.lrow{display:flex;gap:12px;align-items:flex-start}
+.lrow>img{width:84px;aspect-ratio:4/5;object-fit:cover;border-radius:var(--r-w,0);flex:none}
+.lrow .lmain{flex:1;min-width:0}
+.lrow .ptags{margin:6px 0}
+.lrow .ptags .chip{font-size:12px;padding:4px 10px}
+.lact,.lconf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.lred{color:#d0392b}
+.lconf .btn.lred{background:#e5483b;color:#fff}
 .chip.tagx{display:inline-flex;align-items:center;gap:6px;padding-right:6px;cursor:default}
 .chip.tagx button{border:0;background:rgba(127,127,127,.28);color:inherit;width:22px;height:22px;border-radius:50%;font-size:11px;line-height:1;cursor:pointer;opacity:.55;padding:0;transition:opacity .15s}
 .chip.tagx:hover button,.chip.tagx button:focus-visible{opacity:1}
@@ -1078,13 +1090,24 @@ async function loadProfile(){
 
 /* ---------- Лента мастеров ---------- */
 let mastersCache = [];
+/* объявления на главной: у одного человека может быть несколько (фотограф и штукатур), у каждого своё фото и разделы */
+let feedItems = [];
+const LISTING_OWNER = "id, display_name, city, specialty, category, bio, avatar_url, cover_url, theme, design, slides, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)";
+const asItem = (l, o) => ({ ...o, _lid: l.id, avatar_url: l.photo_url || o.avatar_url, specialty: l.title || o.specialty, category: l.category || o.category,
+  design: { ...(o.design || {}), tags: l.tags || [], sub: l.sub || null }, rating: l.rating ?? o.rating });
 async function viewMasters(){
   app.innerHTML = `<h1>Мастера рядом</h1><p class="muted">Загрузка…</p>`;
-  const { data, error } = await sb.from("profiles")
-    .select("id, display_name, city, specialty, category, bio, avatar_url, cover_url, theme, design, slides, category, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)")
-    .eq("is_master", true).order("created_at");
-  if (error) return app.innerHTML = `<div class="err">${esc(error.message)}</div>`;
-  mastersCache = data;
+  let data;
+  const L = await sb.from("listings").select("id, title, photo_url, category, sub, tags, rating, created_at, owner:profiles(" + LISTING_OWNER + ")").order("created_at");
+  if (!L.error) {
+    feedItems = (L.data || []).filter(l => l.owner).map(l => asItem(l, l.owner));
+    const own = new Map(); (L.data || []).forEach(l => l.owner && own.set(l.owner.id, l.owner)); mastersCache = [...own.values()];
+    data = feedItems;
+  } else {   // таблицы объявлений ещё нет — как раньше: одна карточка на человека
+    const P = await sb.from("profiles").select(LISTING_OWNER).eq("is_master", true).order("created_at");
+    if (P.error) return app.innerHTML = `<div class="err">${esc(P.error.message)}</div>`;
+    mastersCache = feedItems = data = P.data;
+  }
   // интересы: просмотры страниц (×1) и свои заказы (×3)
   interests = viewsGet();
   const { data: myOrders } = me ? await sb.from("orders").select("master_id, client_id").eq("client_id", me.id) : { data: [] };
@@ -1130,12 +1153,12 @@ function tile(m, ad){
 function renderFeed(){
   const feed = app.querySelector("#feed"); if (!feed) return;
   const q = feedFilter.q.toLowerCase(), chip = feedFilter.chip;
-  const list = mastersCache.filter(m => {
+  const list = feedItems.filter(m => {
     const hay = [m.display_name, m.specialty, CATS[catOf(m)], ...tagsOf(m), ...m.services.map(s=>s.title)].join(" ").toLowerCase();
     const inChip = chip === "all" || (chip === "for" ? (interests[catOf(m)] || 0) > 0 : catOf(m) === chip);
     return (!q || hay.includes(q)) && inChip;
   });
-  if (!list.length){ feed.innerHTML = `<div class="card glass muted">${mastersCache.length ? "Никого не нашлось. Попробуйте другой запрос." : "Пока нет ни одного мастера. Включите «Я мастер» в профиле, чтобы стать первым."}</div>`; return; }
+  if (!list.length){ feed.innerHTML = `<div class="card glass muted">${feedItems.length ? "Никого не нашлось. Попробуйте другой запрос." : "Пока нет ни одного мастера. Включите «Я мастер» в профиле, чтобы стать первым."}</div>`; return; }
   const ads = list.filter(isAd);
   const ads0 = ads.sort((a,b) => (interests[catOf(b)]||0) - (interests[catOf(a)]||0));
   const top = list.filter(m => !isAd(m)).sort((a,b) => (interests[catOf(b)]||0) !== (interests[catOf(a)]||0) ? (interests[catOf(b)]||0) - (interests[catOf(a)]||0) : (b.rating ?? -99) - (a.rating ?? -99));
@@ -1205,11 +1228,13 @@ async function viewMaster(id){
       <div class="acts">${mine ? `
         <button class="main" id="myBook" data-b="book"><span class="tx">Мои записи</span></button>
         <button class="mb on-img" id="myMsgs" data-b="consult">${IC.chat} <span class="tx">Сообщения</span></button>
-        <button class="mb on-img" id="myPhotos" data-b="svc">${IC.img} <span class="tx">Мои фото</span></button>` : `
+        <button class="mb on-img" id="myPhotos" data-b="svc">${IC.img} <span class="tx">Мои фото</span></button>
+        <button class="mb on-img" id="myList" data-b="svc">${IC.list} <span class="tx">Мои объявления</span></button>` : `
         <button class="main" id="book" data-b="book"><span class="tx">Записаться</span></button>
         <button class="mb on-img" data-sheet="consult" data-b="consult">${IC.chat} <span class="tx">Консультация</span></button>
         ${D.services === "board" ? "" : `<button class="mb on-img" data-sheet="prices" data-b="svc">${IC.list} <span class="tx">${m.show_prices ? "Услуги и цены" : "Услуги"}</span></button>`}
-        ${D.services === "board" ? `<div class="on-img bwrap" data-b="svc">${board(m.show_prices ? "Услуги и цены" : "Услуги")}</div>` : ""}`}
+        ${D.services === "board" ? `<div class="on-img bwrap" data-b="svc">${board(m.show_prices ? "Услуги и цены" : "Услуги")}</div>` : ""}
+        ${feedItems.filter(x => x.id === m.id && x._lid).length > 1 ? `<button class="mb on-img" id="hisList" data-b="svc">${IC.img} <span class="tx">Объявления · ${feedItems.filter(x => x.id === m.id && x._lid).length}</span></button>` : ""}`}
       </div>
       ${slides.length > 1 ? `<div class="hint">Листайте →</div>` : ""}
       <div class="note" id="note"></div>`;
@@ -1346,6 +1371,11 @@ async function viewMaster(id){
   const mb = app.querySelector("#myBook"); if (mb) mb.onclick = () => viewOrders("book");
   const mm = app.querySelector("#myMsgs"); if (mm) mm.onclick = () => viewOrders("chat");
   /* «Мои фото» — к слайду с работами, там их добавляют, открывают и удаляют; если такого слайда нет — в настройки страницы */
+  const ml = app.querySelector("#myList"); if (ml) ml.onclick = () => viewMyListings();
+  /* у человека несколько объявлений — листаются как альбом */
+  const hl = app.querySelector("#hisList");
+  if (hl) hl.onclick = () => { const L = feedItems.filter(x => x.id === m.id && x._lid);
+    workViewer(L.map(x => ({ id: x._lid, image_url: x.avatar_url, caption: x.specialty + ((x.design?.tags || []).length ? " — " + x.design.tags.join(", ") : "") })), 0, th); };
   const mf = app.querySelector("#myPhotos"); if (mf) mf.onclick = () => { const wi = slides.findIndex(x => x.type === "works");
     if (wi >= 0) { const tr = app.querySelector("#slides"); if (app.querySelector(".mp")?.dataset.dir === "v") tr.scrollTo({ top: wi * tr.clientHeight, behavior: "smooth" }); else tr.scrollTo({ left: wi * tr.clientWidth, behavior: "smooth" }); }
     else go("page"); };
@@ -1809,7 +1839,7 @@ function openSheet(title, html, bind, top){
   host.append(bg, sh);
   if (bind) bind(sh);
 }
-function closeSheet(){ document.querySelectorAll(".sheet,.sheet-bg").forEach(e => e.remove()); }
+function closeSheet(){ document.querySelectorAll(".sheet,.sheet-bg,.wview,.wmenu,.wmenu-bg").forEach(e => e.remove()); }
 
 function viewBook(master, service){
   remember("book:" + master.id + ":" + service.id, () => viewBook(master, service));
@@ -2012,7 +2042,7 @@ const POP_TAGS = {
   "moving": ["Грузоперевозки", "Квартирные переезды", "Грузчики", "Перевозка мебели", "Вывоз строительного мусора", "Эвакуатор", "Курьерская доставка", "Междугородние перевозки"],
 };
 const POP_SPHERES = ["beauty", "repair", "home", "tech", "auto", "moving"];
-let post = { title: "", cat: null, sub: null, tags: [] };
+let post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null };
 function viewPost(step = "start"){
   remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
   stopChat(); closeSheet(); app.classList.remove("bleed"); setTab("mine"); window.scrollTo(0, 0);
@@ -2035,6 +2065,19 @@ function viewPost(step = "start"){
       <div class="psec">Все по алфавиту</div>
       <div class="plist">${Object.keys(SVC_TREE).sort((a, b) => CATS[a].localeCompare(CATS[b], "ru")).map(k => `<button class="prow" data-pick="${k}"><span class="pic">${catIcon(k).replace('width="28" height="28"', 'width="22" height="22"')}</span>${esc(CATS[k])}<span aria-hidden="true">›</span></button>`).join("")}</div></div>`;
   else if (step === "subs") h = back("services") + `<h1>${esc(CATS[post.cat])}</h1><div class="ptiles">${Object.entries(node.subs).map(([k, s]) => tile(k, s.name, s.hint)).join("")}</div>`;
+  else if (step === "listing") {
+    if (!post.title) post.title = post.tags[0] || "";
+    const ph = post.photo || profile?.avatar_url || art(me?.id || "x", profile?.theme || "warm");
+    h = back("tags") + `<h1>${post.editId ? "Изменить объявление" : "Объявление"}</h1>
+      <p class="muted" style="margin:0 0 12px">Так объявление будет выглядеть на главной. Фото — только для него, ваша страница и аватарка не меняются.</p>
+      <div class="lnew"><div class="tile lprev" id="lprev"><img class="cover" src="${esc(ph)}" alt=""><div class="info on-img"><div class="name">${esc(profile?.display_name || "")}</div><div class="sub">${esc(post.title || "Название")}</div></div></div>
+        <div class="lside"><label class="btn sm glassy" style="display:inline-block">Выбрать фото<input type="file" id="lphoto" accept="image/*" hidden></label>
+        <p class="muted" style="font-size:13px">Лучше вертикальное фото вашей работы.</p></div></div>
+      <label for="ltitle">Название</label><input id="ltitle" maxlength="60" value="${esc(post.title)}" placeholder="Например: фотограф на свадьбы">
+      <div class="ptags" style="margin:12px 0">${post.tags.map(t => `<span class="chip on">${esc(t)}</span>`).join("")}</div>
+      <button class="btn" id="lpub">${post.editId ? "Сохранить" : "Опубликовать"}</button>
+      <div class="err" id="perr"></div>`;
+  }
   else if (step === "tags") {
     const all = [...new Set([...(leaf?.tags || []), ...post.tags])].sort((a, b) => a.localeCompare(b, "ru"));
     h = back(node?.subs ? "subs" : "services") + `<h1>${esc(node?.subs ? leaf.name : CATS[post.cat])}</h1>
@@ -2050,7 +2093,7 @@ function viewPost(step = "start"){
   }
   app.innerHTML = h;
   app.querySelectorAll("[data-to]").forEach(b => b.onclick = () => viewPost(b.dataset.to));
-  app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [] }; viewPost(b.dataset.step); });
+  app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewPost(b.dataset.step); });
   app.querySelectorAll("[data-page]").forEach(b => b.onclick = () => openMyPage());
   const ti = app.querySelector("#ptitle");
   if (ti) {
@@ -2087,7 +2130,23 @@ function viewPost(step = "start"){
   if (add) add.onclick = () => { const v = app.querySelector("#ptag").value.trim().replace(/\s+/g, " "); if (!v) return;
     if (!post.tags.includes(v)) post.tags.push(v); viewPost("tags"); };
   const nx = app.querySelector("#pnext");
-  if (nx) nx.onclick = () => viewProfile("page", { category: post.cat, sub: post.sub, tags: post.tags.slice(), specialty: post.title.trim() });
+  if (nx) nx.onclick = () => viewPost("listing");
+  /* последний шаг: фото и название объявления */
+  const lf = app.querySelector("#lphoto");
+  if (lf) lf.onchange = async () => { const f = lf.files[0]; if (!f) return; const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
+    try { post.photo = await upload(f, "listing"); app.querySelector("#lprev img").src = post.photo; er.textContent = ""; } catch(e){ showErr(er, e); } };
+  const lt = app.querySelector("#ltitle"); if (lt) lt.oninput = () => { post.title = lt.value; const n = app.querySelector("#lprev .sub"); if (n) n.textContent = lt.value || "Название"; };
+  const pub = app.querySelector("#lpub");
+  if (pub) pub.onclick = async () => {
+    const er = app.querySelector("#perr"), title = (post.title || "").trim();
+    if (!title) { er.textContent = "Напишите название объявления."; return; }
+    pub.disabled = true; er.textContent = "Сохраняю…";
+    const row = { title, photo_url: post.photo || null, category: post.cat, sub: post.sub || null, tags: post.tags.slice() };
+    const { error } = post.editId ? await sb.from("listings").update(row).eq("id", post.editId) : await sb.from("listings").insert({ ...row, owner_id: me.id });
+    if (error) { pub.disabled = false; return showErr(er, error); }
+    if (!profile?.is_master) await sb.from("profiles").update({ is_master: true, category: profile?.category || post.cat, specialty: profile?.specialty || title }).eq("id", me.id);
+    await loadProfile(); post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewMyListings();
+  };
 }
 const tagsOf = m => (m?.design?.tags) || [];
 /* поиск по всем услугам из всех сфер */
@@ -2119,6 +2178,35 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
   if (i < 0) i = n.indexOf(q);
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
+/* «Мои объявления»: у каждого своё фото, название и разделы */
+async function viewMyListings(){
+  if (!me) return needLogin();
+  remember("mylist", () => viewMyListings()); tabs.hidden = false; stopChat(); closeSheet(); app.classList.remove("bleed"); window.scrollTo(0, 0); setTab("profile");
+  const head = `<button class="linkback" id="lback">← Моя страница</button><div class="row"><h1>Мои объявления</h1><button class="btn sm" id="lnew">＋ Новое</button></div>`;
+  app.innerHTML = head + `<p class="muted">Загрузка…</p>`;
+  const bind = () => { app.querySelector("#lback").onclick = () => openMyPage();
+    app.querySelector("#lnew").onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewPost("sphere"); }; };
+  bind();
+  const { data, error } = await sb.from("listings").select("id, title, photo_url, category, sub, tags, rating, created_at").eq("owner_id", me.id).order("created_at");
+  if (error) { app.innerHTML = head + `<div class="card glass"><b>Объявления пока не включены.</b><p class="muted">Нужно один раз выполнить шаг SQL в Supabase (строчки в чате).</p><div class="err">${esc(error.message)}</div></div>`; return bind(); }
+  const ph = l => l.photo_url || profile?.avatar_url || art(me.id, profile?.theme || "warm");
+  app.innerHTML = head + (data.length ? `<div class="mylist">${data.map(l => `<div class="card glass lrow" data-l="${l.id}">
+      <img src="${esc(ph(l))}" alt="">
+      <div class="lmain"><b>${esc(l.title)}</b><div class="muted">${esc(CATS[l.category] || "")}</div>
+        <div class="ptags">${(l.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
+        <div class="lact"><button class="btn sm glassy" data-edit>Изменить</button><button class="btn sm glassy" data-tags>Разделы</button><button class="btn sm glassy lred" data-del>Удалить</button></div>
+        <div class="lconf" hidden>Удалить это объявление? <button class="btn sm lred" data-yes>Удалить</button><button class="btn sm glassy" data-no>Отмена</button></div>
+      </div></div>`).join("")}</div>` : `<div class="card glass muted">Объявлений пока нет. Нажмите «＋ Новое»: выберите сферу и разделы, поставьте фото — и оно появится на главной.</div>`);
+  bind();
+  app.querySelectorAll("[data-l]").forEach(c => { const l = data.find(x => String(x.id) === c.dataset.l);
+    const toPost = step => { post = { title: l.title, cat: l.category, sub: l.sub, tags: (l.tags || []).slice(), photo: l.photo_url, editId: l.id }; viewPost(step); };
+    c.querySelector("[data-edit]").onclick = () => toPost("listing");
+    c.querySelector("[data-tags]").onclick = () => toPost(SVC_TREE[l.category] ? "tags" : "services");
+    c.querySelector("[data-del]").onclick = () => { c.querySelector(".lconf").hidden = false; };
+    c.querySelector("[data-no]").onclick = () => { c.querySelector(".lconf").hidden = true; };
+    c.querySelector("[data-yes]").onclick = async () => { const { error } = await sb.from("listings").delete().eq("id", l.id); if (!error) viewMyListings(); };
+  });
+}
 /* открыли сайт по ссылке на страницу (или обновили её): сразу эта страница, без мелькания ленты.
    Лента остаётся шагом «назад». */
 async function openFromHash(id){
