@@ -92,6 +92,16 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .mp .pmenu button{flex:none;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.25);color:#fff;border-radius:var(--r-btn,0);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .mp .pmenu button.on{background:#fff;color:#1d1a18;border-color:#fff}
 .mp .svc a{color:inherit;opacity:.85}
+.mp .ufree{position:absolute;inset:0;z-index:3;pointer-events:none}
+.mp .ufree .mb{position:absolute;pointer-events:auto;margin:0;justify-content:center;box-sizing:border-box}
+.barr{position:fixed;inset:0;z-index:90;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.barr-top{font-size:13px;opacity:.85;text-align:center}
+.barr-scr{position:relative;flex:1;min-height:0;aspect-ratio:9/19.5;max-width:100%;background-size:cover;background-position:center;touch-action:none;outline:1px solid rgba(255,255,255,.25)}
+.barr-b{position:absolute;box-sizing:border-box;padding:10px 8px;text-align:center;font-size:13px;border:1px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35);color:#fff;cursor:grab;user-select:none;-webkit-user-select:none}
+.barr-b.on{outline:2px solid #ffd54a}
+.barr-bot{width:min(100%,420px);display:grid;gap:8px}
+.barr-bot label{display:flex;gap:10px;align-items:center;font-size:14px}
+.barr-bot input{flex:1}
 .mp .ubtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .mp .ubtns .mb{width:100%;justify-content:center}
 .mp.noava .storyava{display:none}
@@ -136,6 +146,8 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .lrow .lmain{flex:1;min-width:0}
 .lrow .ptags{margin:6px 0}
 .lrow .ptags .chip{font-size:12px;padding:4px 10px}
+.lad{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px}
+.pmap{height:280px;margin:6px 0 10px;border:1px solid var(--glass-border);overflow:hidden;background:var(--glass)}
 .lact,.lconf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
 .lred{color:#d0392b}
 .lconf .btn.lred{background:#e5483b;color:#fff}
@@ -1152,6 +1164,12 @@ async function viewMasters(){
     feedItems = (L.data || []).filter(l => l.owner).map(l => asItem(l, l.owner));
     const own = new Map(); (L.data || []).forEach(l => l.owner && own.set(l.owner.id, l.owner)); mastersCache = [...own.values()];
     data = feedItems;
+    const A = await sb.from("ads").select("id, listing_id, zone, city, lat, lng, radius_km, paid_at, until");
+    adsCache = A.error ? null : (A.data || []);
+    if (adsCache) { const byL = new Map(feedItems.map(x => [String(x._lid), x]));
+      adOrder(adsCache.map(a => ({ ...a, rating: byL.get(String(a.listing_id))?.rating })))
+        .filter(a => adVisible(a, profile?.city))
+        .forEach((a, k) => { const it = byL.get(String(a.listing_id)); if (it && it._ad == null) it._ad = k + 1; }); }
   } else {   // таблицы объявлений ещё нет — как раньше: одна карточка на человека
     const P = await sb.from("profiles").select(LISTING_OWNER).eq("is_master", true).order("created_at");
     if (P.error) return app.innerHTML = `<div class="err">${esc(P.error.message)}</div>`;
@@ -1187,7 +1205,27 @@ async function viewMasters(){
   app.querySelector("#q").oninput = e => { feedFilter.q = e.target.value; renderFeed(); };
   renderFeed();
 }
-const isAd = m => m.promoted_until && new Date(m.promoted_until) > new Date();
+/* ===== Реклама =====
+   Купил рекламу — объявление сразу наверху, остальные сдвигаются вниз. Дальше все крутятся по кругу: каждый час круг сдвигается на одно место.
+   Первый круг — 50 самых свежих покупок, следующие 50 — второй круг (ниже) и т. д. Реклама действует 30 дней.
+   «Выстрелы» наверх: столько раз за 30 дней, сколько рейтинг + 5 (от −5 до 5 → от 0 до 10), равномерно, каждый на час. */
+const AD = { H: 3600e3, DAYS: 30, TOUR: 50 };
+const AD_ZONES = { district: "Район", city: "Город", region: "Область", country: "Вся страна", radius: "Радиус на карте" };
+function adShots(a){ const r = a.rating == null ? 0 : Math.max(-5, Math.min(5, Math.round(a.rating))); return r + 5; }
+function adBoosting(a, now){ const n = adShots(a), p = +new Date(a.paid_at), M = AD.DAYS * 24 * AD.H;
+  for (let k = 1; k <= n; k++) { const t = p + k * M / (n + 1); if (now >= t && now < t + AD.H) return t; } return 0; }
+function adOrder(ads, now = Date.now()){
+  const act = ads.filter(a => now >= +new Date(a.paid_at) && now < +new Date(a.until)).sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
+  const boost = act.filter(a => adBoosting(a, now)).sort((a, b) => adBoosting(b, now) - adBoosting(a, now));
+  const fresh = act.filter(a => now - new Date(a.paid_at) < AD.H && !boost.includes(a));
+  const rest = act.filter(a => !boost.includes(a) && !fresh.includes(a)), out = [...boost, ...fresh], hour = Math.floor(now / AD.H);
+  for (let i = 0; i < rest.length; i += AD.TOUR) { const tour = rest.slice(i, i + AD.TOUR), sh = hour % tour.length; out.push(...tour.slice(sh), ...tour.slice(0, sh)); }
+  return out;
+}
+/* где показывать: вся страна — всем; город/район/область — тем, кто в том же городе (у кого город не указан — тоже) */
+const adVisible = (a, viewerCity) => a.zone === "country" || a.zone === "radius" || !viewerCity || !a.city || normQ(a.city) === normQ(viewerCity);
+let adsCache = null;   // null — таблицы рекламы ещё нет, работает старое правило promoted_until
+const isAd = m => adsCache ? !!m._ad : (m.promoted_until && new Date(m.promoted_until) > new Date());
 function tile(m, ad){
   const prices = m.services.map(s => +s.price).filter(v => v > 0);
   return `<button class="tile" data-master="${m.id}" aria-label="${esc(m.display_name)}">
@@ -1209,7 +1247,7 @@ function renderFeed(){
   });
   if (!list.length){ feed.innerHTML = `<div class="card glass muted">${feedItems.length ? "Никого не нашлось. Попробуйте другой запрос." : "Пока нет ни одного мастера. Включите «Я мастер» в профиле, чтобы стать первым."}</div>`; return; }
   const ads = list.filter(isAd);
-  const ads0 = ads.sort((a,b) => (interests[catOf(b)]||0) - (interests[catOf(a)]||0));
+  if (adsCache) ads.sort((a, b) => a._ad - b._ad); else ads.sort((a,b) => (interests[catOf(b)]||0) - (interests[catOf(a)]||0));
   const top = list.filter(m => !isAd(m)).sort((a,b) => (interests[catOf(b)]||0) !== (interests[catOf(a)]||0) ? (interests[catOf(b)]||0) - (interests[catOf(a)]||0) : (b.rating ?? -99) - (a.rating ?? -99));
   feed.innerHTML = `<div class="cols">
     <div class="col"><div class="colhead">Реклама</div>${ads.map(m => tile(m, true)).join("") || `<div class="ad-empty">Здесь может быть ваша реклама</div>`}</div>
@@ -1268,7 +1306,7 @@ async function viewMaster(id){
   if (basic) slides = [{ type: "main" }];
   /* скрытые страницы (sub) не листаются и не видны в меню — их открывают кнопки мастера */
   const vis = slides.filter(x => !x.sub);
-  const ubtns = sl => (sl.buttons || []).filter(b => b.label).length ? `<div class="ubtns">${sl.buttons.filter(b => b.label).map(b => `<button class="mb on-img" data-pgo="${esc(b.go || "")}"><span class="tx">${esc(b.label)}</span></button>`).join("")}</div>` : "";
+  const ubtns = sl => (sl.buttons || []).filter(b => b.label).length && !sl.bpos ? `<div class="ubtns">${sl.buttons.filter(b => b.label).map(b => `<button class="mb on-img" data-pgo="${esc(b.go || "")}"><span class="tx">${esc(b.label)}</span></button>`).join("")}</div>` : "";
   if (slides[0]?.type !== "main") slides = [{type:"main"}, ...slides.filter(x => x.type !== "main")];
   const svcMeta = s => [s.duration_min ? s.duration_min + " мин" : "", m.show_prices ? money(s.price) : ""].filter(Boolean).join(" · ");
   const board = title => m.services.length ? `<div class="board">${title ? `<div class="bt"><span class="tx">${title}</span></div>` : ""}<div class="blist">${m.services.map(s =>
@@ -1331,6 +1369,9 @@ async function viewMaster(id){
       const cut = inner.indexOf("</h2>") + 5;
       body = `<div class="menu"><div class="panel on-img scroll">${inner.slice(0, cut)}<div class="pbody">${inner.slice(cut)}</div></div></div>`; }
     const bt = (D.bgt || {})[i];
+    /* кнопки, расставленные мастером по экрану */
+    const free = sl.bpos ? `<div class="ufree">${(sl.buttons || []).map((b, k) => b.label && sl.bpos[k] ? `<button class="mb on-img" data-pgo="${esc(b.go || "")}" style="left:${+sl.bpos[k].x}%;top:${+sl.bpos[k].y}%;width:${+(sl.bpos[k].w || 60)}%"><span class="tx">${esc(b.label)}</span></button>` : "").join("")}</div>` : "";
+    body += free;
     return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bgb" style="background-image:url('${slideBg(m, sl, i)}')"></div><div class="bg" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
   };
   app.innerHTML = `
@@ -2352,7 +2393,7 @@ async function viewPages(){
         <option value="back" ${b.go === "back" ? "selected" : ""}>← Назад</option><option value="url" ${isUrl ? "selected" : ""}>Ссылка на сайт</option></select>
       ${isUrl ? `<input data-bu="${i}:${k}" placeholder="https://…" value="${esc(b.go === "url" ? "" : b.go)}">` : ""}
       <button class="pgx" data-bx="${i}:${k}" aria-label="Убрать кнопку">✕</button></div>`; }).join("")}
-    <button class="chip" data-badd="${i}">＋ Кнопка</button>
+    <button class="chip" data-badd="${i}">＋ Кнопка</button>${(sl.buttons || []).some(b => b.label) ? ` <button class="chip" data-arr="${i}">✥ Расставить на экране</button>${sl.bpos ? ` <button class="chip" data-arx="${i}">Обычный порядок</button>` : ""}` : ""}
     ${i ? `<label class="pgsub"><input type="checkbox" data-sub="${i}" ${sl.sub ? "checked" : ""}> Скрытая страница — не листается, открывается только кнопкой</label>` : `<label class="pgsub"><input type="checkbox" data-hava ${sl.hideAva ? "" : "checked"}> Показывать аватарку</label>`}</div>`;
   const lines = it => (it || []).map(x => x.label ? x.label + " — " + x.url : x.url).join("\n");
   const parse = t => t.split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s+[—-]\s+(https:\/\/\S+)$/); return m ? { label: m[1], url: m[2] } : { label: "", url: l }; });
@@ -2391,6 +2432,8 @@ async function viewPages(){
     app.querySelectorAll("[data-bg]").forEach(x => x.onchange = () => { const [i, k] = ik(x.dataset.bg); slides[i].buttons[k].go = x.value; draw(); });
     app.querySelectorAll("[data-bu]").forEach(x => x.oninput = () => { const [i, k] = ik(x.dataset.bu); slides[i].buttons[k].go = x.value.trim() || "url"; });
     app.querySelectorAll("[data-sub]").forEach(x => x.onchange = () => { slides[+x.dataset.sub].sub = x.checked; draw(); });
+    app.querySelectorAll("[data-arx]").forEach(b => b.onclick = () => { delete slides[+b.dataset.arx].bpos; draw(); });
+    app.querySelectorAll("[data-arr]").forEach(b => b.onclick = () => arrangeButtons(slides, +b.dataset.arr, draw));
     const hv = app.querySelector("[data-hava]"); if (hv) hv.onchange = () => { slides[0].hideAva = !hv.checked; };
     app.querySelectorAll("[data-f]").forEach(x => x.oninput = () => { const sl = slides[+x.dataset.i], f = x.dataset.f;
       if (f === "items") sl.items = parse(x.value); else sl[f] = x.value; });
@@ -2407,6 +2450,30 @@ async function viewPages(){
       profile.slides = slides; const c = mastersCache.find(x => x.id === me.id); if (c) c.slides = slides; openMyPage(); };
   };
   draw();
+}
+/* расставить кнопки страницы пальцем: экран как у клиента, кнопки двигаются, ширина — ползунком у выбранной */
+function arrangeButtons(slides, i, done){
+  const sl = slides[i], btns = (sl.buttons || []).map((b, k) => ({ b, k })).filter(x => x.b.label);
+  const pos = JSON.parse(JSON.stringify(sl.bpos || {}));
+  btns.forEach(({ k }, n) => { if (!pos[k]) pos[k] = { x: 20, y: 30 + n * 10, w: 60 }; });
+  const ov = document.createElement("div"); ov.className = "barr";
+  const bg = slideBg({ ...(profile || {}), id: me.id }, sl, i);
+  ov.innerHTML = `<div class="barr-top">Перетащите кнопки пальцем. Нажмите на кнопку — внизу появится её ширина.</div>
+    <div class="barr-scr" style="background-image:url('${esc(bg)}')">${btns.map(({ b, k }) => `<div class="barr-b" data-k="${k}" style="left:${pos[k].x}%;top:${pos[k].y}%;width:${pos[k].w}%">${esc(b.label)}</div>`).join("")}</div>
+    <div class="barr-bot"><label>Ширина <input type="range" id="bw" min="20" max="100" value="60" disabled></label>
+      <div class="row" style="gap:8px"><button class="btn glassy" id="bx">Отмена</button><button class="btn" id="bok">Готово</button></div></div>`;
+  document.body.appendChild(ov);
+  const scr = ov.querySelector(".barr-scr"), bw = ov.querySelector("#bw"); let sel = null, drag = null;
+  const pick = el => { ov.querySelectorAll(".barr-b").forEach(x => x.classList.toggle("on", x === el)); sel = el; bw.disabled = false; bw.value = pos[el.dataset.k].w; };
+  bw.oninput = () => { if (!sel) return; const p = pos[sel.dataset.k]; p.w = +bw.value; p.x = Math.min(p.x, 100 - p.w); sel.style.width = p.w + "%"; sel.style.left = p.x + "%"; };
+  scr.addEventListener("pointerdown", e => { const el = e.target.closest(".barr-b"); if (!el) return; e.preventDefault(); pick(el);
+    const r = scr.getBoundingClientRect(), p = pos[el.dataset.k]; drag = { el, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y, W: r.width, H: r.height }; scr.setPointerCapture(e.pointerId); });
+  scr.addEventListener("pointermove", e => { if (!drag) return; const { el, p } = drag;
+    p.x = Math.max(0, Math.min(100 - p.w, drag.x0 + (e.clientX - drag.sx) / drag.W * 100)); p.y = Math.max(0, Math.min(94, drag.y0 + (e.clientY - drag.sy) / drag.H * 100));
+    el.style.left = p.x.toFixed(1) + "%"; el.style.top = p.y.toFixed(1) + "%"; });
+  const up = () => { drag = null; }; scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
+  ov.querySelector("#bx").onclick = () => ov.remove();
+  ov.querySelector("#bok").onclick = () => { Object.values(pos).forEach(p => { p.x = +(+p.x).toFixed(1); p.y = +(+p.y).toFixed(1); }); sl.bpos = pos; ov.remove(); done(); };
 }
 /* кабинет администратора: найти человека и поменять ему лимит фото работ */
 async function viewAdmin(){
@@ -2441,6 +2508,58 @@ async function viewAdmin(){
         x.photo_limit = v; if (x.id === me.id) profile.photo_limit = v; c.querySelector("[data-cnt]").textContent = `Фото работ: ${cnt[x.id] || 0} из ${v}`; note.textContent = `Готово: теперь до ${v} фото.`; }; }); };
   app.querySelector("#aq").oninput = draw; draw();
 }
+/* продвижение объявления: где показывать рекламу; оплата пока не подключена — тестовый режим */
+const CITY_XY = { "тверь": [56.8587, 35.9176], "москва": [55.7558, 37.6173], "санкт-петербург": [59.9343, 30.3351] };
+function loadLeaflet(){
+  if (window.L) return Promise.resolve(true);
+  return new Promise(ok => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+    const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    js.onload = () => ok(!!window.L); js.onerror = () => ok(false); document.head.appendChild(js); setTimeout(() => ok(!!window.L), 8000);
+  });
+}
+async function viewPromote(l){
+  remember("promo:" + l.id, () => viewPromote(l)); tabs.hidden = false; app.classList.remove("bleed"); window.scrollTo(0, 0);
+  const st = { zone: "city", city: profile?.city || "", radius: 10, xy: CITY_XY[normQ(profile?.city || "")] || CITY_XY["тверь"] };
+  const draw = () => {
+    app.innerHTML = `<button class="linkback" id="prback">← Мои объявления</button><h1>Продвинуть</h1>
+      <p class="muted" style="margin:0 0 12px">«${esc(l.title)}» попадёт в колонку «Реклама» на главной на 30 дней: сначала на самый верх, потом по кругу с другими.
+        Чем выше рейтинг, тем чаще объявление само поднимается наверх — до 10 раз за месяц.</p>
+      <label>Где показывать</label>
+      <div class="ptags">${Object.entries(AD_ZONES).map(([k, n]) => `<button class="chip ${st.zone === k ? "on" : ""}" data-z="${k}">${n}</button>`).join("")}</div>
+      ${["district", "city", "region"].includes(st.zone) ? `<label for="pcity">${st.zone === "region" ? "Область или город" : "Город"}</label><input id="pcity" value="${esc(st.city)}" placeholder="Например: Тверь">` : ""}
+      ${st.zone === "radius" ? `<label>Точка на карте — нажмите или перетащите метку</label><div id="pmap" class="pmap"><p class="muted" style="padding:12px">Загружаю карту…</p></div>
+        <label for="prad">Радиус: <b id="pradv">${st.radius}</b> км</label><input type="range" id="prad" min="1" max="200" value="${st.radius}">` : ""}
+      ${st.zone === "country" ? `<p class="muted">Объявление увидят по всей стране.</p>` : ""}
+      <div class="card glass" style="margin-top:14px"><b>Тестовый режим</b><p class="muted" style="margin:4px 0 0">Оплата ещё не подключена, реклама включится бесплатно. Цены по зонам поставим потом.</p></div>
+      <button class="btn" id="pgo" style="margin-top:12px">Запустить рекламу на 30 дней</button><div class="err" id="perr"></div>`;
+    app.querySelector("#prback").onclick = () => goBack(() => viewMyListings());
+    app.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { st.zone = b.dataset.z; draw(); });
+    const ci = app.querySelector("#pcity"); if (ci) ci.oninput = () => st.city = ci.value.trim();
+    const rr = app.querySelector("#prad");
+    if (st.zone === "radius") loadLeaflet().then(ok => { const box = app.querySelector("#pmap"); if (!box) return;
+      if (!ok) { box.innerHTML = `<p class="muted" style="padding:12px">Карта не загрузилась. Радиус посчитаем от центра вашего города.</p>`; return; }
+      box.innerHTML = ""; const map = L.map(box).setView(st.xy, 10);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+      const mk = L.marker(st.xy, { draggable: true }).addTo(map), circ = L.circle(st.xy, { radius: st.radius * 1000 }).addTo(map);
+      const set = ll => { st.xy = [ll.lat, ll.lng]; mk.setLatLng(ll); circ.setLatLng(ll); };
+      mk.on("dragend", () => set(mk.getLatLng())); map.on("click", e => set(e.latlng));
+      if (rr) rr.oninput = () => { st.radius = +rr.value; app.querySelector("#pradv").textContent = st.radius; circ.setRadius(st.radius * 1000); };
+      map.fitBounds(circ.getBounds()); });
+    if (rr && !window.L) rr.oninput = () => { st.radius = +rr.value; app.querySelector("#pradv").textContent = st.radius; };
+    app.querySelector("#pgo").onclick = async () => { const er = app.querySelector("#perr"), b = app.querySelector("#pgo");
+      if (["district", "city", "region"].includes(st.zone) && !st.city) { er.textContent = "Напишите город."; return; }
+      b.disabled = true; er.textContent = "Запускаю…";
+      const now = new Date(), until = new Date(+now + AD.DAYS * 24 * AD.H);
+      const row = { listing_id: l.id, owner_id: me.id, zone: st.zone, city: st.zone === "country" || st.zone === "radius" ? null : st.city,
+        lat: st.zone === "radius" ? st.xy[0] : null, lng: st.zone === "radius" ? st.xy[1] : null, radius_km: st.zone === "radius" ? st.radius : null,
+        paid_at: now.toISOString(), until: until.toISOString() };
+      const { error } = await sb.from("ads").insert(row);
+      if (error) { b.disabled = false; return showErr(er, error); }
+      viewMyListings(); };
+  };
+  draw();
+}
 /* «Мои объявления»: у каждого своё фото, название и разделы */
 async function viewMyListings(){
   if (!me) return needLogin();
@@ -2451,19 +2570,23 @@ async function viewMyListings(){
     app.querySelector("#lnew").onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewPost("sphere"); }; };
   bind();
   const { data, error } = await sb.from("listings").select("id, title, photo_url, category, sub, tags, rating, created_at").eq("owner_id", me.id).order("created_at");
+  const AR = await sb.from("ads").select("id, listing_id, zone, city, radius_km, paid_at, until");
+  const adOf = l => (AR.error ? [] : AR.data || []).filter(a => String(a.listing_id) === String(l.id) && new Date(a.until) > new Date()).sort((a, b) => new Date(b.until) - new Date(a.until))[0];
   if (error) { app.innerHTML = head + `<div class="card glass"><b>Объявления пока не включены.</b><p class="muted">Нужно один раз выполнить шаг SQL в Supabase (строчки в чате).</p><div class="err">${esc(error.message)}</div></div>`; return bind(); }
   const ph = l => l.photo_url || profile?.avatar_url || art(me.id, profile?.theme || "warm");
   app.innerHTML = head + (data.length ? `<div class="mylist">${data.map(l => `<div class="card glass lrow" data-l="${l.id}">
       <img src="${esc(ph(l))}" alt="">
       <div class="lmain"><b>${esc(l.title)}</b><div class="muted">${esc(CATS[l.category] || "")}</div>
         <div class="ptags">${(l.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
-        <div class="lact"><button class="btn sm glassy" data-edit>Изменить</button><button class="btn sm glassy" data-tags>Разделы</button><button class="btn sm glassy lred" data-del>Удалить</button></div>
+        ${adOf(l) ? `<div class="lad">Реклама до ${new Date(adOf(l).until).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })} · ${esc(AD_ZONES[adOf(l).zone] || "")}${adOf(l).zone === "radius" ? " " + adOf(l).radius_km + " км" : adOf(l).city ? " · " + esc(adOf(l).city) : ""}</div>` : ""}
+        <div class="lact"><button class="btn sm" data-promo>${adOf(l) ? "Продлить рекламу" : "Продвинуть"}</button><button class="btn sm glassy" data-edit>Изменить</button><button class="btn sm glassy" data-tags>Разделы</button><button class="btn sm glassy lred" data-del>Удалить</button></div>
         <div class="lconf" hidden>Удалить это объявление? <button class="btn sm lred" data-yes>Удалить</button><button class="btn sm glassy" data-no>Отмена</button></div>
       </div></div>`).join("")}</div>` : `<div class="card glass muted">Объявлений пока нет. Нажмите «＋ Новое»: выберите сферу и разделы, поставьте фото — и оно появится на главной.</div>`);
   bind();
   app.querySelectorAll("[data-l]").forEach(c => { const l = data.find(x => String(x.id) === c.dataset.l);
     const toPost = step => { post = { title: l.title, cat: l.category, sub: l.sub, tags: (l.tags || []).slice(), photo: l.photo_url, editId: l.id }; viewPost(step); };
     c.querySelector("[data-edit]").onclick = () => toPost("listing");
+    c.querySelector("[data-promo]").onclick = () => viewPromote(l);
     c.querySelector("[data-tags]").onclick = () => toPost(SVC_TREE[l.category] ? "tags" : "services");
     c.querySelector("[data-del]").onclick = () => { c.querySelector(".lconf").hidden = false; };
     c.querySelector("[data-no]").onclick = () => { c.querySelector(".lconf").hidden = true; };
