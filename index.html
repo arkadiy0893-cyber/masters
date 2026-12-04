@@ -2607,7 +2607,7 @@ async function openFromHash(id){
 }
 /* «Моя страница»: сразу сама страница, как её видят клиенты; настройки — через «Настроить дизайн» */
 async function openMyPage(){
-  if (!me) return; setTab("profile");
+  if (!me) return; setTab("profile"); previewAsClient = false;   // своя страница — всегда в режиме хозяина, не «как клиент»
   /* сразу показываем свою страницу из того, что уже знаем; свежие данные — следом */
   const cached = mastersCache.find(x => x.id === me.id);
   if (cached) { viewMaster(me.id); }
