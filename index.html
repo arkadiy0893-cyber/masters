@@ -107,6 +107,11 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .mp .ufree{position:absolute;inset:0;z-index:3;pointer-events:none}
 .mp .ufree .uel{position:absolute;box-sizing:border-box;pointer-events:none;object-fit:cover;transform-origin:center;line-height:1.25;text-shadow:0 1px 4px rgba(0,0,0,.45);white-space:pre-wrap;overflow-wrap:anywhere}
 .mp .ufree .uframe,.mp .ufree .uline{text-shadow:none}
+.mp .ufree .uwin{padding:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-shadow:none;line-height:1.45}
+.mp .ufree .uwin img{display:block;width:100%;max-height:40vh;object-fit:cover;border-radius:inherit;margin-bottom:8px}
+.wmenu .wm-bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 4px 8px}
+.wmenu .wm-bgs button{position:relative;aspect-ratio:3/4;border:1px solid rgba(255,255,255,.3);background-size:cover;background-position:center;cursor:pointer;padding:0;border-radius:10px;overflow:hidden}
+.wmenu .wm-bgs span{position:absolute;left:0;right:0;bottom:0;padding:3px;font-size:11px;background:rgba(0,0,0,.55);color:#fff}
 .mp.pageedit .ufree .uel{pointer-events:auto;outline:1.5px dashed rgba(120,200,255,.9);outline-offset:3px;touch-action:none;cursor:grab}
 .mp .ufree .mb{position:absolute;pointer-events:auto;margin:0;justify-content:center;box-sizing:border-box}
 .barr{position:fixed;inset:0;z-index:90;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
@@ -334,6 +339,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .mp .slides::-webkit-scrollbar{display:none}
 .mp .slide{position:relative;flex:none;width:100%;height:100%;scroll-snap-align:start;overflow:hidden}
 .mp .slide .bg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}
+.mp .slide .bg.solid::after{display:none}
 .mp .slide .bgb{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(28px) brightness(.85) saturate(1.1)}
 .adjbar .az{display:flex;align-items:center;gap:10px;margin:6px 0 2px}
 .adjbar .az input{flex:1;accent-color:#fff}
@@ -1073,7 +1079,9 @@ function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChanne
 app.addEventListener("click", e => { if (e.target.closest("#loginTop")) needLogin(); else if (e.target.closest("#meTop")) openMyPage(); });
 tabs.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.tab === "edit") { const b = document.querySelector("#edit"); if (b) b.click(); return; }
+  if (t.dataset.tab === "edit") {
+    if (profile?.is_master && lastMasterId === me?.id && !siteEdit) { siteEdit = true; const tr = document.querySelector("#slides"); if (tr) { lastSlide[me.id] = Math.round(tr.scrollLeft / (tr.clientWidth || 1)); resumeSlide = true; } return viewMaster(me.id); }
+    const b = document.querySelector("#edit"); if (b) b.click(); return; }
   go(t.dataset.tab);
 });
 function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.tab === tab)); }
@@ -1301,6 +1309,9 @@ function elHtml(e, j){
   if (e.t === "img") return safeImg(e.url) ? `<img class="uel" data-ek="${j}" src="${esc(safeImg(e.url))}" alt="" draggable="false" style="${box}height:${+e.h}%;border-radius:${+(e.r || 0)}px">` : "";
   if (e.t === "line") return `<div class="uel uline" data-ek="${j}" style="${box}height:${+(e.th || 3)}px;background:${esc(col)};transform:rotate(${+(e.rot || 0)}deg)"></div>`;
   if (e.t === "frame") return `<div class="uel uframe" data-ek="${j}" style="${box}height:${+e.h}%;border:${+(e.th || 3)}px solid ${esc(col)};border-radius:${+(e.r || 0)}px"></div>`;
+  if (e.t === "win") { const a = e.a == null ? 55 : +e.a, bgc = e.bg || "#000000";
+    const rgb = bgc.replace("#", "").match(/../g).map(h => parseInt(h, 16)).join(",");
+    return `<div class="uel uwin" data-ek="${j}" style="${box}${e.h ? `min-height:${+e.h}%;` : ""}background:rgba(${rgb},${a / 100});border:${+(e.th ?? 1)}px solid ${esc(e.bc || "rgba(255,255,255,.6)")};border-radius:${+(e.r || 0)}px;color:${esc(col)};font-size:${+(e.fs || 16)}px;text-align:${e.al || "left"}">${safeImg(e.url) ? `<img src="${esc(safeImg(e.url))}" alt="" draggable="false">` : ""}${e.text ? `<div class="uwt">${esc(e.text)}</div>` : ""}</div>`; }
   if (e.t === "text") return `<div class="uel utext" data-ek="${j}" style="${box}color:${esc(col)};font-size:${+(e.fs || 18)}px;font-weight:${e.b ? 700 : 400};text-align:${e.al || "center"}">${esc(e.text || "Текст")}</div>`;
   return "";
 }
@@ -1402,7 +1413,7 @@ async function viewMaster(id){
     /* кнопки, расставленные мастером по экрану */
     const free = sl.bpos || (sl.els || []).length ? `<div class="ufree">${(sl.els || []).map(elHtml).join("")}${(sl.buttons || []).map((b, k) => b.label && sl.bpos?.[k] ? `<button class="mb on-img ub" data-pgo="${esc(b.go || "")}" data-bk="${k}" style="left:${+sl.bpos[k].x}%;top:${+sl.bpos[k].y}%;width:${+(sl.bpos[k].w || 60)}%;${btnStyle(b)}"><span class="tx">${esc(b.label)}</span></button>` : "").join("")}</div>` : "";
     body += free;
-    return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bgb" style="background-image:url('${slideBg(m, sl, i)}')"></div><div class="bg" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
+    return `<section class="slide" aria-label="${esc(SLIDE_TYPES[sl.type])}"><div class="bgb" style="background-image:url('${slideBg(m, sl, i)}')"></div><div class="bg${/^data:image\/svg/.test(slideBg(m, sl, i)) ? " solid" : ""}" style="background-image:url('${slideBg(m, sl, i)}')${bt ? `;transform:${bgTf(bt)}` : ""}"></div>${body}</section>`;
   };
   app.innerHTML = `
     <div class="mp${mine ? " own" : ""}${slides[0]?.hideAva ? " noava" : ""}" style="${radVars(D)}--t-accent:${t.accent};--t-on:${t.on};--ga:${D.alpha / 100};--bf:${D.bf / 100};--to:${D.to / 100};--ts:${D.ts / 100};--aw:${D.aw};--bh:${D.bh}px;--nf:${nameFont(D.nf)};--ns:${D.ns / 100};--no:${D.no / 100};--nts:${D.nts / 100};--tba:${D.tba / 100};--tbb:${D.tba * .2}px;--ic:${D.icolor};--if:${nameFont(D.if)};--is:${D.is / 100};--io:${D.io / 100};--its:${D.its / 100};--iba:${D.iba / 100};--ibb:${D.iba * .2}px;--btf:${nameFont(D.btf)};--bts:${D.bts / 100};--stf:${nameFont(D.stf)};--sts:${D.sts / 100};--sto:${D.sto / 100};--sts2:${D.sts2 / 100};${D.bcolor ? "--btc:" + D.bcolor + ";" : ""}--nc:${({ white:"#ffffff", dark:"#1d1a18", cream:"#f3e2c7", accent:t.accent })[D.tcolor] || D.tcolor};${["n","i","b","s"].map(x => `--${x}kp:${(D[x + "kw"] > 12 || D[x + "kw"] === 0 ? D[x + "kw"] : D[x + "kw"] * 8) / 100};--${x}kon:${D[x + "kw"] > 0 ? 1 : 0};--${x}kc:${D[x + "kc"]};`).join("")}${D.scolor ? "--stc:" + D.scolor + ";" : ""}--gb:${D.alpha * .3}px${D.tcolor[0] === "#" ? ";--tc:" + D.tcolor : ""}${D.oc[0] === "#" ? ";--oc:" + D.oc : ""}" data-shape="${D.shape}" data-glass="${D.glass}" data-pos="${D.pos}" data-tcolor="${D.tcolor[0] === "#" ? "custom" : D.tcolor}" data-tbg="${D.tbg}" data-oc="${D.oc[0] === "#" ? "custom" : D.oc}" data-noc="${D.noc}" data-tbk="${D.tbk}" data-ioc="${D.ioc}" data-ibg="${D.ibg}" data-ibk="${D.ibk}" data-boc="${D.boc}" data-soc="${D.soc}" data-btc="${D.bcolor ? "custom" : ""}" data-stc="${D.scolor ? "custom" : ""}">
@@ -1444,9 +1455,10 @@ async function viewMaster(id){
     const save = () => { clearTimeout(saveT); saveT = setTimeout(async () => { m.slides = slides; if (profile) profile.slides = slides; await sb.from("profiles").update({ slides }).eq("id", me.id); }, 500); };
     const bar = document.createElement("div"); bar.className = "sitebar";
     const setBar = () => { bar.innerHTML = editIdx == null
-        ? `<span>Удержите палец на странице, чтобы её изменить</span><button class="btn sm" data-sb="done">Готово</button>`
+        ? `<span>Удержите палец на странице, чтобы её изменить</span><button class="btn sm glassy" data-sb="add0">＋ Добавить</button><button class="btn sm glassy" data-sb="look">Оформление</button><button class="btn sm" data-sb="done">Готово</button>`
         : `<span>«${esc(pageTitle(vis[editIdx], m))}»: двигайте кнопки, удержите кнопку — её настройки</span><button class="btn sm glassy" data-sb="add">＋ Добавить</button><button class="btn sm" data-sb="end">Готово</button>`;
-      bar.querySelectorAll("[data-sb]").forEach(b => b.onclick = () => ({ done: finish, add: addMenu, end: endPage })[b.dataset.sb]()); };
+      bar.querySelectorAll("[data-sb]").forEach(b => b.onclick = () => ({ done: finish, add: addMenu, end: endPage, add0: () => { startPage(curIdx()); setTimeout(addMenu, 420); },
+        look: () => { siteEdit = false; bar.remove(); page.classList.remove("siteedit"); const e = app.querySelector("#edit"); if (e) e.click(); } })[b.dataset.sb]()); };
     page.appendChild(bar); page.classList.add("siteedit"); setBar();
     const finish = () => { siteEdit = false; clearTimeout(saveT); sb.from("profiles").update({ slides }).eq("id", me.id).then(() => viewMaster(m.id)); };
     const rerender = (keep) => { clearTimeout(saveT); m.slides = slides; if (profile) profile.slides = slides;
@@ -1461,7 +1473,7 @@ async function viewMaster(id){
         <button class="wi" data-a="addb"><i>＋</i>Добавить кнопку</button>
         <button class="wi" data-a="adde"><i>✚</i>Добавить фото, текст, линию или рамку</button>
         <button class="wi" data-a="edit"><i>✥</i>Двигать и настраивать кнопки</button>
-        <label class="wi"><i>▣</i>Поменять фото страницы<input type="file" accept="image/*" data-a2="photo" hidden></label>
+        <button class="wi" data-a="bgset"><i>▣</i>Фон страницы: цвет, тема или своё фото</button>
         <button class="wi" data-a="name"><i>Aa</i>Переименовать</button>
         <button class="wi" data-a="new"><i>＋</i>Новая страница</button>
         ${vi ? `<button class="wi" data-a="hide"><i>◌</i>Сделать скрытой (только по кнопке)</button><button class="wi red" data-a="del"><i>✕</i>Удалить страницу</button>` : `<button class="wi" data-a="ava"><i>◉</i>${sl.hideAva ? "Показать аватарку" : "Убрать аватарку"}</button>`}
@@ -1471,6 +1483,16 @@ async function viewMaster(id){
         x: close,
         edit: () => { close(); startPage(vi); },
         addb: () => { close(); startPage(vi); setTimeout(addBtn, 420); },
+        bgset: () => { const solid = c => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="${c}"/></svg>`);
+          const cols = [["#ffffff", "Белый"], ["#f4efe8", "Бежевый"], ["#e9ecef", "Серый"], ["#1d1a18", "Чёрный"], ["#1f3b57", "Синий"], ["#2f4a3a", "Зелёный"]];
+          mn.innerHTML = `<div class="wm-q"><b>Фон страницы</b></div>
+            <label class="wm-l">Цвет</label><div class="wm-bgs">${cols.map(([c, n]) => `<button data-bgu="${esc(solid(c))}" style="background:${c}" aria-label="${n}"><span>${n}</span></button>`).join("")}</div>
+            <label class="wm-l">Темы</label><div class="wm-bgs">${Object.entries(THEMES).map(([k, t]) => `<button data-bgu="${esc(roomArt("bg-" + k + "-" + vi, k))}" style="background-image:url('${esc(roomArt("bg-" + k + "-" + vi, k, 160, 280))}')" aria-label="${esc(t.name)}"><span>${esc(t.name)}</span></button>`).join("")}</div>
+            <label class="wi"><i>▣</i>Своё фото<input type="file" accept="image/*" data-a2="photo" hidden></label>
+            <button class="wi cancel" data-b="no">Отмена</button>`;
+          mn.querySelector('[data-b="no"]').onclick = close;
+          mn.querySelectorAll("[data-bgu]").forEach(b => b.onclick = () => setBg(b.dataset.bgu));
+          bindPhoto(); },
         adde: () => { close(); startPage(vi); setTimeout(addMenu, 420); },
         list: () => { close(); siteEdit = false; viewPages(); },
         ava: () => { close(); sl.hideAva = !sl.hideAva; rerender(vi); },
@@ -1488,15 +1510,17 @@ async function viewMaster(id){
             slides.splice(slides.indexOf(sl) + 1, 0, ns); close(); rerender(vi + 1); }); }
       };
       mn.querySelectorAll("[data-a]").forEach(b => b.onclick = act[b.dataset.a]);
-      /* фото страницы: у главной — фон и обложка, у остальных — свой фон */
-      mn.querySelector('[data-a2="photo"]').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+      /* фон страницы: у главной — фон и обложка, у остальных — свой фон */
+      const setBg = async url => {
+        if (sl.type === "main") { m.cover_url = url; if (profile) profile.cover_url = url; await sb.from("profiles").update({ cover_url: url }).eq("id", me.id); }
+        else sl.image_url = url;
+        const bt = (m.design?.bgt || {}); if (bt[slides.indexOf(sl)]) { delete bt[slides.indexOf(sl)]; await sb.from("profiles").update({ design: m.design }).eq("id", me.id); }
+        close(); rerender(vi); };
+      const bindPhoto = () => { const inp = mn.querySelector('[data-a2="photo"]'); if (!inp) return; inp.onchange = async e => { const f = e.target.files[0]; if (!f) return;
         mn.innerHTML = `<div class="wm-q">Загружаю фото…</div>`;
-        try { const url = await upload(f, "slide");
-          if (sl.type === "main") { m.cover_url = url; if (profile) profile.cover_url = url; await sb.from("profiles").update({ cover_url: url }).eq("id", me.id); }
-          else sl.image_url = url;
-          const bt = (m.design?.bgt || {}); if (bt[slides.indexOf(sl)]) { delete bt[slides.indexOf(sl)]; await sb.from("profiles").update({ design: m.design }).eq("id", me.id); }
-          close(); rerender(vi); }
+        try { setBg(await upload(f, "slide")); }
         catch(x){ mn.innerHTML = `<div class="wm-q">Не получилось: ${esc(x.message || x)}</div><button class="wi cancel" onclick="this.closest('.wmenu').previousElementSibling.click()">Закрыть</button>`; } }; };
+      bindPhoto(); };
     /* --- правка страницы: кнопки двигаются --- */
     const toFree = vi => { const sl = vis[vi]; if (sl.bpos || !(sl.buttons || []).some(b => b.label)) { sl.bpos = sl.bpos || {}; return; }
       const sec = secEl(vi), R = sec.getBoundingClientRect(), pos = {};
@@ -1521,6 +1545,8 @@ async function viewMaster(id){
       mn.querySelector('[data-b="ok"]').onclick = ok; inp.onkeydown = e => { if (e.key === "Enter") ok(); }; };
     /* --- что добавить на страницу --- */
     const addMenu = () => { const { mn, close } = sheet(`<div class="wm-q"><b>Добавить на страницу</b></div>
+        <button class="wi" data-n="win"><i>▤</i>Окно с текстом</button>
+        <label class="wi"><i>▧</i>Окно с фото и текстом<input type="file" accept="image/*" hidden data-n2="win"></label>
         <button class="wi" data-n="btn"><i>▭</i>Кнопку (ведёт на страницу или сайт)</button>
         <label class="wi"><i>▣</i>Фото<input type="file" accept="image/*" hidden data-n2="img"></label>
         <button class="wi" data-n="text"><i>Aa</i>Надпись</button>
@@ -1532,14 +1558,26 @@ async function viewMaster(id){
       mn.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const n = b.dataset.n;
         if (n === "x") return close(); if (n === "btn") { close(); return addBtn(); }
         if (n === "text") put({ t: "text", x: 10, y: 40, w: 80, text: "Ваш текст", fs: 20, c: "#ffffff", b: true });
+        if (n === "win") put({ t: "win", x: 8, y: 30, w: 84, text: "Напишите здесь о себе, о товаре или об услуге", fs: 16, c: "#ffffff", bg: "#000000", a: 55, th: 1, r: 12 });
         if (n === "line") put({ t: "line", x: 10, y: 50, w: 80, th: 3, c: "#ffffff", rot: 0 });
         if (n === "frame") put({ t: "frame", x: 10, y: 30, w: 80, h: 25, th: 3, c: "#ffffff", r: 0 }); });
+      mn.querySelector('[data-n2="win"]').onchange = async e => { const f = e.target.files[0]; if (!f) return; mn.innerHTML = `<div class="wm-q">Загружаю фото…</div>`;
+        try { const url = await upload(f, "el"); put({ t: "win", x: 8, y: 25, w: 84, url, text: "Подпись к фото", fs: 16, c: "#ffffff", bg: "#000000", a: 55, th: 1, r: 12 }); } catch(x){ close(); } };
       mn.querySelector('[data-n2="img"]').onchange = async e => { const f = e.target.files[0]; if (!f) return; mn.innerHTML = `<div class="wm-q">Загружаю фото…</div>`;
         try { const url = await upload(f, "el"); put({ t: "img", x: 15, y: 30, w: 70, h: 30, url, r: 0 }); } catch(x){ close(); } }; };
     /* --- настройки фото, надписи, линии, рамки --- */
     const elMenu = (sl, j) => { const e = sl.els[j]; if (!e) return;
-      const name = { img: "Фото", text: "Надпись", line: "Линия", frame: "Рамка" }[e.t];
+      const name = { img: "Фото", text: "Надпись", line: "Линия", frame: "Рамка", win: "Окно" }[e.t];
       const { mn, close } = sheet(`<div class="wm-q"><b>${name}</b> — двигайте пальцем, здесь размер и цвет</div>
+        ${e.t === "win" ? `<label class="wm-l">Текст в окне</label><textarea class="wm-in" data-f="text" rows="3">${esc(e.text || "")}</textarea>
+          <label class="wm-l">Размер букв</label><input type="range" data-f="fs" min="10" max="40" value="${e.fs || 16}">
+          <label class="wi"><i>▣</i>${e.url ? "Заменить фото в окне" : "Добавить фото в окно"}<input type="file" accept="image/*" hidden data-f2="img"></label>${e.url ? `<button class="wi" data-b="noimg"><i>✕</i>Убрать фото из окна</button>` : ""}
+          <label class="wm-l">Фон окна</label><div class="wm-col">${["#000000", "#ffffff", ...BTN_BG.filter(c => c && !/^#(fff|ffffff|1d1a18)$/i.test(c))].map(c => `<button data-wb="${c}" class="${(e.bg || "#000000") === c ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>
+          <label class="wm-l">Прозрачность фона</label><input type="range" data-f="a" min="0" max="100" value="${e.a == null ? 55 : e.a}">
+          <label class="wm-l">Рамка</label><input type="range" data-f="th" min="0" max="8" value="${e.th ?? 1}">
+          <div class="wm-row">${[["0", "Прямые углы"], ["12", "Скруглённые"], ["28", "Сильно"]].map(([r, n]) => `<button data-r="${r}" class="${String(e.r || 0) === r ? "ok" : ""}">${n}</button>`).join("")}</div>
+          <div class="wm-row"><button data-al="left" class="${!e.al || e.al === "left" ? "ok" : ""}">Слева</button><button data-al="center" class="${e.al === "center" ? "ok" : ""}">По центру</button></div>
+          <label class="wm-l">Цвет текста</label>` : ""}
         ${e.t === "text" ? `<label class="wm-l">Текст</label><textarea class="wm-in" data-f="text" rows="2">${esc(e.text || "")}</textarea>
           <label class="wm-l">Размер букв</label><input type="range" data-f="fs" min="10" max="64" value="${e.fs || 18}">
           <div class="wm-row"><button data-al="left" class="${e.al === "left" ? "ok" : ""}">Слева</button><button data-al="center" class="${!e.al || e.al === "center" ? "ok" : ""}">По центру</button><button data-al="right" class="${e.al === "right" ? "ok" : ""}">Справа</button><button data-bb class="${e.b ? "ok" : ""}">Жирный</button></div>` : ""}
@@ -1558,6 +1596,8 @@ async function viewMaster(id){
       mn.querySelectorAll("[data-rot]").forEach(c => c.onclick = () => { e.rot = +c.dataset.rot; mn.querySelectorAll("[data-rot]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
       mn.querySelectorAll("[data-r]").forEach(c => c.onclick = () => { e.r = +c.dataset.r; mn.querySelectorAll("[data-r]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
       mn.querySelectorAll("[data-al]").forEach(c => c.onclick = () => { e.al = c.dataset.al; mn.querySelectorAll("[data-al]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
+      mn.querySelectorAll("[data-wb]").forEach(c => c.onclick = () => { e.bg = c.dataset.wb; mn.querySelectorAll("[data-wb]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
+      const ni = mn.querySelector('[data-b="noimg"]'); if (ni) ni.onclick = () => { delete e.url; redraw(); close(); };
       const bb = mn.querySelector("[data-bb]"); if (bb) bb.onclick = () => { e.b = !e.b; bb.classList.toggle("ok", e.b); redraw(); };
       const ri = mn.querySelector('[data-f2="img"]'); if (ri) ri.onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { e.url = await upload(f, "el"); redraw(); } catch(x){} };
       mn.querySelector('[data-b="ok"]').onclick = close;
