@@ -63,6 +63,17 @@ textarea{min-height:80px;resize:vertical}
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:20;display:flex;gap:4px;padding:6px;border-radius:999px;width:min(92vw,380px)}
 nav.tabs button{flex:1;border:0;background:none;padding:11px 6px;border-radius:999px;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer}
 nav.tabs button.on{background:var(--text);color:var(--bg)}
+.pstart{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:20px}
+.pstart .pbig{font-size:18px;padding:18px 28px}
+.pstart .rowlink{max-width:420px}
+.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ptile{display:flex;align-items:center;gap:12px;text-align:left;padding:16px 14px;border-radius:18px;font:inherit;color:var(--text);cursor:pointer;min-height:76px;min-width:0}
+.ptile b{display:block;font-size:15px;line-height:1.25}.ptile small{display:block;color:var(--muted);font-size:13px;margin-top:3px;line-height:1.3}
+.ptile .pic{flex:none;color:var(--accent)}
+.ptile:active{transform:scale(.98)}
+.ptags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.ptags .chip{margin:0}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .rowlink{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;font:inherit;color:var(--text);cursor:pointer;margin-bottom:12px}
 .rowlink b{display:block;font-size:16px}.rowlink .muted{font-size:13px}.rowlink>span:last-child{font-size:26px;color:var(--muted)}
 nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;padding:7px 0}
@@ -624,7 +635,7 @@ let booted = false, me = null, profile = null, chatChannel = null, feedFilter = 
 
 const STATUS = {new:"Новый", confirmed:"Подтверждён", done:"Выполнен", cancelled:"Отменён"};
 /* Сервис для всех профессий. Категории в ленте подстраиваются под интересы человека */
-const CATS = { beauty:"Красота", repair:"Стройка и ремонт", auto:"Авто", edu:"Обучение", health:"Здоровье", events:"Праздники", pets:"Животные", other:"Другое" };
+const CATS = { beauty:"Красота и здоровье", repair:"Ремонт и строительство", home:"Бытовые услуги", tech:"Ремонт техники и электроники", auto:"Авто", edu:"Обучение", events:"Праздники и фото", moving:"Перевозки", health:"Здоровье", pets:"Животные", other:"Другое" };
 const catOf = m => CATS[m.category] ? m.category : "other";
 function viewsGet(){ try { return JSON.parse(localStorage.getItem("views") || "{}"); } catch(e){ return {}; } }
 function viewsBump(cat){ try { const v = viewsGet(); v[cat] = (v[cat] || 0) + 1; localStorage.setItem("views", JSON.stringify(v)); } catch(e){} }
@@ -637,6 +648,9 @@ const CAT_IC = {
   edu:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.2 9 2.2 12 0v-5M22 9v6"/>',
   health:'<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/><path d="M12 9v5M9.5 11.5h5"/>',
   events:'<ellipse cx="12" cy="9" rx="5.5" ry="6.5"/><path d="M11 15.5h2l-1 1.5zM12 17c0 2-2 2.5-1 5"/>',
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  tech:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+  moving:'<path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   pets:'<circle cx="6" cy="11" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="11" r="1.8"/><path d="M12 12c-3 0-5 3.5-5 5.5S9 20 12 19s5 1 5-1.5-2-5.5-5-5.5z"/>',
   other:'<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
 };
@@ -898,8 +912,8 @@ function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b
 function go(tab){
   if (!me && tab !== "masters") return needLogin(tab === "orders" ? "Чтобы видеть свои записи и сообщения, войдите или зарегистрируйтесь."
     : tab === "mine" ? "Чтобы создать свою страницу мастера или магазина, войдите или зарегистрируйтесь." : "Чтобы открыть свой кабинет, войдите или зарегистрируйтесь.");
-  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" ? "profile" : tab);
-  ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), mine:() => viewProfile("page")})[tab]();
+  stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" ? "profile" : tab === "page" ? "mine" : tab);
+  ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), mine:() => viewPost("start"), page:() => viewProfile("page")})[tab]();
   window.scrollTo(0,0);
 }
 
@@ -1015,7 +1029,7 @@ function renderFeed(){
   const feed = app.querySelector("#feed"); if (!feed) return;
   const q = feedFilter.q.toLowerCase(), chip = feedFilter.chip;
   const list = mastersCache.filter(m => {
-    const hay = [m.display_name, m.specialty, CATS[catOf(m)], ...m.services.map(s=>s.title)].join(" ").toLowerCase();
+    const hay = [m.display_name, m.specialty, CATS[catOf(m)], ...tagsOf(m), ...m.services.map(s=>s.title)].join(" ").toLowerCase();
     const inChip = chip === "all" || (chip === "for" ? (interests[catOf(m)] || 0) > 0 : catOf(m) === chip);
     return (!q || hay.includes(q)) && inChip;
   });
@@ -1214,7 +1228,7 @@ async function viewMaster(id){
   app.querySelectorAll("[data-sheet]").forEach(b => b.onclick = () => (!me && b.dataset.sheet === "consult") ? ask("Чтобы задать вопрос мастеру, войдите или зарегистрируйтесь.") : sheets[b.dataset.sheet]());
   bindBook(app);
   app.querySelector("#sava").onclick = () => {
-    if (!stories?.length) return mine ? go("mine") : null;
+    if (!stories?.length) return mine ? go("page") : null;
     openStories(m, stories, () => { app.querySelector("#sava").className = "storyava seen"; }, mine ? null : sheets.book);
   };
   const bk = app.querySelector("#book"); if (bk) bk.onclick = mine ? () => { const n = app.querySelector("#note"); if (n) n.textContent = "Так кнопку «Записаться» видят клиенты."; } : preview ? pvNote : sheets.book;
@@ -1438,7 +1452,7 @@ function designSheet(m, D, slides){
     const ga = dp.querySelector("#galpha"); if (ga) ga.oninput = e => { D.alpha = +e.target.value; page.style.setProperty("--ga", D.alpha / 100); page.style.setProperty("--gb", (D.alpha * .3) + "px"); };
     const close = () => { arrange(page, false, D); bgEdit(page, false, D); pickMode(page, false); dp.remove(); const e2 = app.querySelector("#edit"); if (e2) e2.hidden = false; };
     dp.querySelector("#dclose").onclick = close;
-    dp.querySelector("#dmore").onclick = () => go("mine");
+    dp.querySelector("#dmore").onclick = () => go("page");
     dp.querySelector("#dview").onclick = () => { m.design = { ...D }; previewAsClient = true; viewMaster(m.id); };
     dp.querySelector("#dsave").onclick = async () => {
       m.design = { ...D };
@@ -1758,10 +1772,75 @@ async function upload(file, kind){
   return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
 }
 
+/* ---------- «＋»: разместить объявление ----------
+   Сфера (товары / услуги) → для услуг название и окошко сферы → раздел (если есть) → теги.
+   Теги — метки: страница с тегами «Сантехника» и «Электрика» находится в обоих разделах. */
+const SVC_TREE = {
+  beauty: { tags: ["Массаж", "Маникюр и педикюр", "Брови и ресницы", "Косметология", "Стрижки и укладки", "Здоровье"] },
+  repair: { subs: {
+    remont: { name: "Ремонт", hint: "Починить и обновить то, что уже построено", tags: ["Сантехника", "Электрика", "Механика", "Монтаж", "Отделка", "Мелкий ремонт"] },
+    stroy:  { name: "Строительство", hint: "Построить то, чего ещё нет", tags: ["Заборы"] } } },
+  home:   { tags: ["Уборка", "Химчистка", "Ремонт одежды и обуви", "Изготовление ключей", "Ювелирная мастерская"] },
+  tech:   { tags: ["Телефоны", "Компьютеры", "Бытовая техника", "Часы"] },
+  auto:   { tags: ["Ремонт авто", "Шиномонтаж", "Мойка", "Диагностика"] },
+  edu:    { tags: ["Репетиторы", "Иностранные языки", "Музыка", "Курсы"] },
+  events: { tags: ["Фото", "Видео", "Ведущие", "Оформление праздников"] },
+  moving: { tags: ["Грузоперевозки", "Переезды", "Грузчики"] },
+};
+let post = { title: "", cat: null, sub: null, tags: [] };
+function viewPost(step = "start"){
+  stopChat(); closeSheet(); app.classList.remove("bleed"); setTab("mine"); window.scrollTo(0, 0);
+  const back = to => `<button class="linkback" data-to="${to}">← Назад</button>`;
+  const tile = (k, name, sub, ic) => `<button class="ptile glass" data-pick="${k}">${ic ? `<span class="pic">${ic}</span>` : ""}<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+  const node = post.cat && SVC_TREE[post.cat], leaf = node?.subs ? node.subs[post.sub] : node;
+  let h;
+  if (step === "start") h = `<div class="pstart">
+      <button class="btn pbig" data-step="sphere">Разместить объявление</button>
+      ${profile?.is_master ? `<button class="card glass rowlink" data-page style="margin-top:18px"><span><b>Моя страница</b><span class="muted">Фото, услуги и оформление</span></span><span aria-hidden="true">›</span></button>` : ""}
+    </div>`;
+  else if (step === "sphere") h = back("start") + `<h1>Сфера</h1><div class="ptiles">${tile("goods", "Товары", "Продать вещи или свою продукцию")}${tile("services", "Услуги", "Мастер, салон, сервис")}</div>`;
+  else if (step === "goods") h = back("sphere") + `<h1>Товары</h1><div class="card glass muted">Раздел товаров сделаем следующим шагом. Пока можно разместить услуги.</div>`;
+  else if (step === "services") h = back("sphere") + `<h1>Услуга</h1>
+      <input id="ptitle" placeholder="Введите название" value="${esc(post.title)}" maxlength="80" style="margin-bottom:16px">
+      <div class="ptiles">${Object.keys(SVC_TREE).map(k => tile(k, CATS[k], "", catIcon(k))).join("")}</div>`;
+  else if (step === "subs") h = back("services") + `<h1>${esc(CATS[post.cat])}</h1><div class="ptiles">${Object.entries(node.subs).map(([k, s]) => tile(k, s.name, s.hint)).join("")}</div>`;
+  else if (step === "tags") {
+    const all = [...new Set([...(leaf?.tags || []), ...post.tags])];
+    h = back(node?.subs ? "subs" : "services") + `<h1>${esc(node?.subs ? leaf.name : CATS[post.cat])}</h1>
+      <p class="muted" style="margin:0 0 12px">Отметьте всё, чем занимаетесь. Вашу страницу найдут в каждом отмеченном разделе.</p>
+      <div class="ptags">${all.map(t => `<button class="chip ${post.tags.includes(t) ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+      <div class="row" style="gap:8px;margin:14px 0"><input id="ptag" placeholder="Свой вариант" maxlength="40" style="flex:1;margin:0"><button class="btn sm glassy" id="paddtag">Добавить</button></div>
+      <button class="btn" id="pnext" ${post.tags.length ? "" : "disabled"}>Далее</button>
+      <div class="err" id="perr"></div>`;
+  }
+  app.innerHTML = h;
+  app.querySelectorAll("[data-to]").forEach(b => b.onclick = () => viewPost(b.dataset.to));
+  app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [] }; viewPost(b.dataset.step); });
+  app.querySelectorAll("[data-page]").forEach(b => b.onclick = () => go("page"));
+  const ti = app.querySelector("#ptitle"); if (ti) ti.oninput = () => post.title = ti.value;
+  app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+    const k = b.dataset.pick;
+    if (step === "sphere") return viewPost(k);
+    if (step === "services") { if (post.cat !== k) { post.cat = k; post.sub = null; post.tags = []; } return viewPost(SVC_TREE[k].subs ? "subs" : "tags"); }
+    if (step === "subs") { if (post.sub !== k) { post.sub = k; post.tags = []; } return viewPost("tags"); }
+  });
+  app.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => {
+    const t = b.dataset.tag, i = post.tags.indexOf(t); i < 0 ? post.tags.push(t) : post.tags.splice(i, 1);
+    b.classList.toggle("on", i < 0); app.querySelector("#pnext").disabled = !post.tags.length; });
+  const add = app.querySelector("#paddtag");
+  if (add) add.onclick = () => { const v = app.querySelector("#ptag").value.trim().replace(/\s+/g, " "); if (!v) return;
+    if (!post.tags.includes(v)) post.tags.push(v); viewPost("tags"); };
+  const nx = app.querySelector("#pnext");
+  if (nx) nx.onclick = () => viewProfile("page", { category: post.cat, sub: post.sub, tags: post.tags.slice(), specialty: post.title.trim() });
+}
+const tagsOf = m => (m?.design?.tags) || [];
+
 /* mode "me" — «Профиль»: личные данные; mode "page" — «＋»: своя страница мастера или магазина */
-async function viewProfile(mode = "me"){
+async function viewProfile(mode = "me", init = null){
   await loadProfile();
   const p = profile || {}, pg = mode === "page";
+  if (pg) setTab("mine");
+  const tags = init?.tags || tagsOf(p), sub = init ? init.sub : p.design?.sub, catSel = init?.category || p.category;
   let theme = p.theme || "warm";
   app.innerHTML = pg ? `
     <h1 style="margin-bottom:4px">Моя страница</h1>
@@ -1779,8 +1858,10 @@ async function viewProfile(mode = "me"){
       <label>Слайды страницы (листаются вбок, первый — главный)</label>
       <div id="slEd"></div>
       <div class="chips" style="margin:8px 0 0;flex-wrap:wrap">${["prices","about","works","text"].map(k => `<button class="chip" data-addsl="${k}">+ ${SLIDE_TYPES[k]}</button>`).join("")}</div>
-      <label for="cat">Сфера</label><select id="cat">${Object.entries(CATS).map(([k,n]) => `<option value="${k}" ${p.category===k?"selected":""}>${n}</option>`).join("")}</select>
-      <label for="sp">Специализация</label><input id="sp" value="${esc(p.specialty)}" placeholder="Например: массаж, ремонт ванных, магазин косметики">
+      <label>Разделы, где вас найдут</label>
+      <div class="ptags">${tags.length ? tags.map(t => `<span class="chip on">${esc(t)}</span>`).join("") : `<span class="muted">Пока не выбраны</span>`}<button class="chip" id="retag">Изменить</button></div>
+      <label for="cat">Сфера</label><select id="cat">${Object.entries(CATS).map(([k,n]) => `<option value="${k}" ${catSel===k?"selected":""}>${n}</option>`).join("")}</select>
+      <label for="sp">Специализация</label><input id="sp" value="${esc(p.specialty || init?.specialty || "")}" placeholder="Например: массаж, ремонт ванных, магазин косметики">
       <label for="bio">О себе</label><textarea id="bio" placeholder="Пара предложений для клиентов">${esc(p.bio)}</textarea>
       ${p.is_master ? `<div class="stack"><button class="btn" id="save">Сохранить</button></div><div class="err" id="err"></div>` : ""}
     </div>
@@ -1846,6 +1927,7 @@ async function viewProfile(mode = "me"){
     if (pg) Object.assign(upd, {
       theme, slides, category: app.querySelector("#cat").value, show_prices: app.querySelector("#shp").checked, cover_url: coverUrl || null, avatar_url: avatarUrl || null,
       specialty: app.querySelector("#sp").value.trim() || null,
+      design: { ...(p.design || {}), tags, sub: sub || null },
       bio: app.querySelector("#bio").value.trim() || null
     });
     const { error } = await sb.from("profiles").update(upd).eq("id", me.id);
@@ -1855,8 +1937,11 @@ async function viewProfile(mode = "me"){
   const sv = app.querySelector("#save"); if (sv) sv.onclick = async () => { if (await save()) viewProfile(mode); };
   const mk = app.querySelector("#mkShop");
   if (mk) mk.onclick = async () => { mk.disabled = true; if (await save(true)) { await viewProfile("page"); window.scrollTo(0, 0); } else mk.disabled = false; };
+  const rt = app.querySelector("#retag");
+  if (rt) rt.onclick = () => { post = { title: app.querySelector("#sp").value, cat: app.querySelector("#cat").value, sub, tags: tags.slice() };
+    viewPost(SVC_TREE[post.cat] ? (SVC_TREE[post.cat].subs ? "subs" : "tags") : "services"); };
   const to = (sel, tab) => { const b = app.querySelector(sel); if (b) b.onclick = () => go(tab); };
-  to("#toOrders", "orders"); to("#toPage", "mine");
+  to("#toOrders", "orders"); to("#toPage", p.is_master ? "page" : "mine");
   const pv = app.querySelector("#preview");
   if (pv) pv.onclick = async () => {
     if (!(await save())) return;
