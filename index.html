@@ -205,7 +205,12 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .th span{display:block;font-size:11px;padding:4px 0}
 .th.on{border-color:var(--accent)}
 .upl{display:flex;gap:12px;align-items:center;margin-top:8px}
-.upl img{width:64px;height:64px;border-radius:14px;object-fit:cover}
+.upl img{width:64px;height:64px;border-radius:14px;object-fit:cover;flex:none}
+.upl .avbox{flex:none;width:64px;height:64px;border-radius:50%;overflow:hidden;background:#2a2624;cursor:pointer}
+.upl .avbox img{width:100%;height:100%;border-radius:0;display:block}
+.crop-z{display:flex;align-items:center;gap:10px;width:min(78vw,320px)}
+.crop-z input{flex:1;accent-color:#fff}
+.crop-z span{font-size:20px;opacity:.85;width:20px;text-align:center}
 .check{display:flex;gap:10px;align-items:center;margin:14px 0 4px}.check input{width:auto}
 @media (prefers-reduced-motion:no-preference){.tile img{transition:transform .5s}.tile:hover img{transform:scale(1.03)}}
 
@@ -455,7 +460,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .dpanel .zoomhint{font-size:13px;opacity:.9;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .dpanel .zoomhint .ch button{padding:5px 12px}
 
-.crop{position:fixed;inset:0;z-index:70;background:rgba(10,9,8,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 16px;touch-action:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.crop{-webkit-user-select:none;user-select:none;position:fixed;inset:0;z-index:70;background:rgba(10,9,8,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 16px;touch-action:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .crop-t{font-size:20px;font-weight:700}
 .crop-c{width:min(78vw,320px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 0 0 2000px rgba(0,0,0,.25)}
 .crop-c{background:#2a2624}
@@ -1586,6 +1591,7 @@ function arrange(page, on, D){
   menu.addEventListener("click", e => { if (page.classList.contains("arrange")) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
+const avaImgHtml = (src, avt) => `<img src="${esc(src)}" alt="" style="${avt ? "object-fit:contain;transform:" + bgTf(avt) : "object-fit:cover"}">`;
 const bgTf = t => `translate(${t.x || 0}%,${t.y || 0}%) rotate(${t.r || 0}deg) scale(${(t.f || 1) * t.s},${t.s})`;
 /* масштаб и сдвиг фона: двумя пальцами — увеличить, одним — подвинуть */
 function bgEdit(page, on, D){
@@ -1628,11 +1634,13 @@ function bgEdit(page, on, D){
 function avatarCrop(m, D, done, prev){
   const ov = document.createElement("div"); ov.className = "crop";
   ov.innerHTML = `<div class="crop-t">Аватарка</div><div class="crop-c"><img src="${esc(m.avatar_url)}" alt=""></div>
-    <div class="crop-h">Двумя пальцами — увеличить, уменьшить и повернуть, одним — сдвинуть.</div>
+    <div class="crop-z"><span aria-hidden="true">−</span><input type="range" min="0.5" max="6" step="0.01" aria-label="Размер фото"><span aria-hidden="true">+</span></div>
+    <div class="crop-h">Ползунок или два пальца — увеличить и уменьшить. Пальцем или мышкой — сдвинуть фото в круге.</div>
     <div class="crop-b"><button data-a="rot">↻ 90°</button><button data-a="flip">⇋ Отразить</button><button data-a="fit">Фото целиком</button><button data-a="reset">Сбросить</button></div>
     <div class="crop-b"><button data-a="cancel">Отмена</button><button data-a="ok" class="ok">Готово</button></div>`;
   document.body.appendChild(ov);
-  const img = ov.querySelector("img"), box = ov.querySelector(".crop-c");
+  const img = ov.querySelector("img"), box = ov.querySelector(".crop-c"), zr = ov.querySelector(".crop-z input");
+  zr.oninput = () => { t.s = +zr.value; show(); };
   const coverS = () => img.naturalWidth && img.naturalHeight ? Math.max(img.naturalWidth, img.naturalHeight) / Math.min(img.naturalWidth, img.naturalHeight) : 1;
   // по умолчанию фото заполняет круг; у вертикальных фото лицо обычно сверху — показываем верхнюю часть
   const initT = () => { const k = coverS(); return { s: k, x: 0, y: img.naturalHeight > img.naturalWidth ? (k - 1) * 35 : 0, r: 0, f: 1 }; };
@@ -1640,7 +1648,7 @@ function avatarCrop(m, D, done, prev){
   const show = () => {
     t.s = Math.max(.5, Math.min(8, t.s)); const lim = Math.max(t.s, 1) * 50;
     t.x = Math.max(-lim, Math.min(lim, t.x)); t.y = Math.max(-lim, Math.min(lim, t.y));
-    img.style.transform = bgTf(t);
+    img.style.transform = bgTf(t); zr.value = t.s;
     const live = document.querySelector("#sava .in img"); if (live){ live.style.objectFit = "contain"; live.style.transform = bgTf(t); }
   };
   if (!D.avt){ if (img.complete && img.naturalWidth) t = initT(); else img.addEventListener("load", () => { t = initT(); show(); }, { once:true }); }
@@ -1648,7 +1656,7 @@ function avatarCrop(m, D, done, prev){
   const pts = new Map(); let st = null;
   const ang = a => Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) * 180 / Math.PI;
   const snap = () => { const a = [...pts.values()]; st = { t: { ...t }, mid: a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } : { ...a[0] }, d: a.length === 2 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0, ang: a.length === 2 ? ang(a) : 0 }; };
-  ov.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); ov.setPointerCapture(e.pointerId); snap(); });
+  ov.addEventListener("pointerdown", e => { if (e.target.closest("button,input")) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); ov.setPointerCapture(e.pointerId); snap(); });
   ov.addEventListener("pointermove", e => {
     if (!st || !pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const a = [...pts.values()], W = box.clientWidth, n = { ...st.t };
@@ -2072,7 +2080,7 @@ async function viewProfile(mode = "me", init = null){
       <label for="cover">Фон вашей страницы</label>
       <div class="upl"><img src="${coverOf({...p, theme})}" alt="" id="coverImg"><input id="cover" type="file" accept="image/*"></div>
       <label for="avatar">Витрина: логотип, красивое фото или ваше лицо. Его видят на главной</label>
-      <div class="upl"><img src="${p.avatar_url || art(me.id, theme, 160, 160)}" alt="" id="avaImg" style="border-radius:50%"><input id="avatar" type="file" accept="image/*"></div>
+      <div class="upl"><span class="avbox" id="avaBox" title="Настроить в круге">${avaImgHtml(p.avatar_url || art(me.id, theme, 160, 160), p.avatar_url ? p.design?.avt : null)}</span><input id="avatar" type="file" accept="image/*">${p.avatar_url ? `<button type="button" class="btn sm glassy" id="avaAdj">Настроить</button>` : ""}</div>
       <div class="check"><input type="checkbox" id="shp" ${p.show_prices ? "checked" : ""}><label for="shp" style="margin:0;font-size:15px;color:var(--text)">Показывать цены клиентам</label></div>
       <label>Слайды страницы (листаются вбок, первый — главный)</label>
       <div id="slEd"></div>
@@ -2135,7 +2143,18 @@ async function viewProfile(mode = "me", init = null){
     };
   };
   fileInput("#cover", "cover", "#coverImg", u => coverUrl = u);
-  fileInput("#avatar", "avatar", "#avaImg", u => avatarUrl = u);
+  /* аватарка: после загрузки сразу круг, где фото увеличивают, уменьшают и двигают */
+  let avt = p.design?.avt || null;
+  const avaCrop = (prevUrl, prevAvt) => { const Dx = { avt }, mm = { avatar_url: avatarUrl, display_name: p.display_name };
+    avatarCrop(mm, Dx, () => { if (mm.avatar_url !== avatarUrl) { avatarUrl = mm.avatar_url; } avt = Dx.avt;
+      app.querySelector("#avaBox").innerHTML = avaImgHtml(avatarUrl || art(me.id, theme, 160, 160), avatarUrl ? avt : null); }, prevUrl === undefined ? null : { url: prevUrl, avt: prevAvt }); };
+  const av = app.querySelector("#avatar");
+  if (av) av.onchange = async () => { const f = av.files[0]; if (!f) return; err.textContent = "Загружаю фото…";
+    try { const prevUrl = avatarUrl, prevAvt = avt; avatarUrl = await upload(f, "avatar"); avt = null; err.textContent = "";
+      avaCrop(prevUrl, prevAvt); err.textContent = p.is_master ? "Когда настроите фото, нажмите «Сохранить»." : "Фото загружено. Когда всё заполните, нажмите «Создать свою страницу»."; }
+    catch(e){ showErr(err, e); } };
+  const adjA = () => { if (avatarUrl) avaCrop(); };
+  app.querySelector("#avaAdj")?.addEventListener("click", adjA); app.querySelector("#avaBox")?.addEventListener("click", adjA);
   const save = async (makeMaster) => {
     const upd = pg ? {} : {
       display_name: app.querySelector("#dn").value.trim(),
@@ -2146,7 +2165,7 @@ async function viewProfile(mode = "me", init = null){
     if (pg) Object.assign(upd, {
       theme, slides, category: app.querySelector("#cat").value, show_prices: app.querySelector("#shp").checked, cover_url: coverUrl || null, avatar_url: avatarUrl || null,
       specialty: app.querySelector("#sp").value.trim() || null,
-      design: { ...(p.design || {}), tags, sub: sub || null },
+      design: { ...(p.design || {}), tags, sub: sub || null, avt },
       bio: app.querySelector("#bio").value.trim() || null
     });
     const { error } = await sb.from("profiles").update(upd).eq("id", me.id);
