@@ -1243,7 +1243,7 @@ async function viewMaster(id){
       <div class="txt">${m.bio ? esc(m.bio) : "Мастер пока ничего о себе не написал."}</div>
       <div class="svc">${IC.pin}<div><div class="t">${esc(m.city || "Город не указан")}</div><div class="m">Точный адрес мастер пришлёт после записи</div></div></div>`;
     else if (sl.type === "works") inner = `<h2 class="st">${esc(sl.title || "Работы")}</h2>${works?.length || mine
-      ? `<div class="gal">${(works || []).map((w, k) => `<img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}" data-wi="${k}" draggable="false">`).join("")}${mine ? `<label class="wadd"><b>+</b>Добавить<input type="file" accept="image/*" hidden></label>` : ""}</div>${mine && works?.length ? `<div class="whint">Коснитесь фото, чтобы открыть. Удерживайте, чтобы изменить или удалить</div>` : ""}`
+      ? `<div class="gal">${(works || []).map((w, k) => `<img src="${esc(imgSrc(w.image_url, w.id, th))}" alt="${esc(w.caption || "Фото работы")}" data-wi="${k}" draggable="false">`).join("")}${mine ? `<label class="wadd"><b>+</b>Добавить<small style="opacity:.7;font-size:11px">${(works || []).length} из ${WORK_LIMIT}</small><input type="file" accept="image/*" hidden></label>` : ""}</div>${mine && works?.length ? `<div class="whint">Коснитесь фото, чтобы открыть. Удерживайте, чтобы изменить или удалить</div>` : ""}`
       : `<div class="empty">Фото работ пока нет</div>`}`;
     else if (sl.type === "text") inner = `<h2 class="st">${esc(sl.title || "")}</h2><div class="txt">${esc(sl.body || "")}</div>
       ${!mine ? `<button class="main" data-sheet="book">Записаться</button>` : ""}`;
@@ -1284,7 +1284,7 @@ async function viewMaster(id){
       mine ? el => { if (!busy()) workMenu(works[+el.dataset.wi], th, { ...use, reload, open: () => open(+el.dataset.wi) }); } : null);
     const add = gal.querySelector(".wadd input");
     if (add) add.onchange = async e => { const f = e.target.files[0]; if (!f) return; const lb = add.parentElement; lb.classList.add("busy");
-      try { const url = await upload(f, "work"); const { error } = await sb.from("works").insert({ master_id: me.id, image_url: url }); if (error) throw error; reload(); }
+      try { await checkWorkLimit(); const url = await upload(f, "work"); const { error } = await sb.from("works").insert({ master_id: me.id, image_url: url }); if (error) throw error; reload(); }
       catch(x){ lb.classList.remove("busy"); alert(x.message || x); } };
   }
   if (resumeSlide && lastSlide[m.id]) { track.scrollLeft = lastSlide[m.id] * track.clientWidth; } resumeSlide = false;
@@ -1961,6 +1961,12 @@ async function viewOrder(id){
 }
 
 /* ---------- Профиль ---------- */
+/* бесплатный профиль: до 50 фото работ */
+const WORK_LIMIT = 50;
+async function checkWorkLimit(){
+  const { data } = await sb.from("works").select("id").eq("master_id", me.id);
+  if ((data || []).length >= WORK_LIMIT) throw new Error(`В бесплатном профиле можно до ${WORK_LIMIT} фото работ. Удалите старые, чтобы добавить новые.`);
+}
 /* фото сжимаем перед загрузкой: длинная сторона до 1600 px, JPEG ~82% — обычно 200–400 КБ вместо 3–5 МБ */
 function shrinkImage(file, max = 1600, q = .82){
   return new Promise(ok => {
@@ -2599,7 +2605,7 @@ async function renderWorks(){
   box.querySelector("#wfile").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const err = box.querySelector("#werr"); err.textContent = "Загружаю…";
-    try { const url = await upload(f, "work"); const { error } = await sb.from("works").insert({ master_id: me.id, image_url: url }); if (error) throw error; renderWorks(); }
+    try { await checkWorkLimit(); const url = await upload(f, "work"); const { error } = await sb.from("works").insert({ master_id: me.id, image_url: url }); if (error) throw error; renderWorks(); }
     catch(x){ showErr(err, x); }
   };
 }
