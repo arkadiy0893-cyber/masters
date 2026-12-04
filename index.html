@@ -909,9 +909,28 @@ tabs.addEventListener("click", e => {
   go(t.dataset.tab);
 });
 function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.tab === tab)); }
+/* ---------- Кнопка «назад» в браузере ----------
+   Каждый экран сайта — своя запись в истории браузера, поэтому «назад» возвращает на прошлый экран, а не уводит с сайта. */
+const hist = []; let histIdx = -1, histReplay = false;
+function remember(key, fn, url){
+  if (histReplay) return;
+  const u = url || location.pathname;
+  if (hist[histIdx]?.key === key) { hist[histIdx].fn = fn; try { history.replaceState({ i: histIdx }, "", u); } catch(e){} return; }
+  hist.length = histIdx + 1; hist.push({ key, fn }); histIdx = hist.length - 1;
+  try { histIdx === 0 ? history.replaceState({ i: 0 }, "", u) : history.pushState({ i: histIdx }, "", u); } catch(e){}
+}
+window.addEventListener("popstate", e => {
+  const i = e.state?.i; if (i == null || !hist[i]) return;
+  document.querySelectorAll(".wview,.wmenu,.wmenu-bg,.sv,.dpanel,.crop,.adjbar,.sheet,.sheet-bg").forEach(x => x.remove());
+  histIdx = i; histReplay = true;
+  try { hist[i].fn(); } finally { histReplay = false; }
+});
+const goBack = fallback => { if (histIdx > 0) history.back(); else fallback(); };
+
 function go(tab){
   if (!me && tab !== "masters") return needLogin(tab === "orders" ? "Чтобы видеть свои записи и сообщения, войдите или зарегистрируйтесь."
     : tab === "mine" ? "Чтобы создать свою страницу мастера или магазина, войдите или зарегистрируйтесь." : "Чтобы открыть свой кабинет, войдите или зарегистрируйтесь.");
+  remember("tab:" + tab, () => go(tab)); tabs.hidden = false;
   stopChat(); closeSheet(); previewAsClient = false; app.classList.remove("bleed"); setTab(tab === "orders" ? "profile" : tab === "page" ? "mine" : tab);
   ({masters:viewMasters, orders:viewOrders, profile:() => viewProfile("me"), mine:() => viewPost("start"), page:() => viewProfile("page")})[tab]();
   window.scrollTo(0,0);
@@ -927,6 +946,7 @@ function needLogin(why, back){
   viewAuth(why);
 }
 function viewAuth(why){
+  remember("auth", () => viewAuth(why));
   tabs.hidden = true; app.classList.remove("bleed"); window.scrollTo(0, 0);
   app.innerHTML = `
     <button class="linkback" id="authBack">← К мастерам</button>
@@ -1065,6 +1085,7 @@ const DEFAULT_SLIDES = [{type:"main"},{type:"prices"},{type:"about"},{type:"work
 const slideBg = (m, sl, i) => sl.image_url || (i === 0 ? coverOf(m) : roomArt(m.id + "-" + i + sl.type, m.theme || "warm"));
 
 async function viewMaster(id){
+  remember("m:" + id, () => viewMaster(id), location.pathname + "#m-" + id); tabs.hidden = false;
   stopChat(); closeSheet();
   const m = mastersCache.find(x => x.id === id); if (!m) return go("masters");
   lastMasterId = m.id;
@@ -1072,7 +1093,7 @@ async function viewMaster(id){
   const t = themeOf(m), th = m.theme || "warm", mine = m.id === me?.id && !preview;
   if (!mine && !preview) viewsBump(catOf(m));
   app.classList.add("bleed"); window.scrollTo(0,0);
-  try { history.replaceState(null, "", "#m-" + m.id); } catch(e){}
+
   const { data: works } = await sb.from("works").select("*").eq("master_id", m.id).order("created_at", { ascending:false });
   const since = new Date(Date.now() - 24*3600*1000).toISOString();
   const { data: stories } = await sb.from("stories").select("*").eq("master_id", m.id).gt("created_at", since).order("created_at", { ascending:true });
@@ -1234,7 +1255,7 @@ async function viewMaster(id){
   const bk = app.querySelector("#book"); if (bk) bk.onclick = mine ? () => { const n = app.querySelector("#note"); if (n) n.textContent = "Так кнопку «Записаться» видят клиенты."; } : preview ? pvNote : sheets.book;
   const ed = app.querySelector("#edit"); if (ed) ed.onclick = () => designSheet(m, D, slides);
   const ex = app.querySelector("#exitpv"); if (ex) ex.onclick = () => { previewAsClient = false; viewMaster(m.id); };
-  app.querySelector("#back").onclick = () => { try { history.replaceState(null, "", location.pathname); } catch(e){} go("masters"); };
+  app.querySelector("#back").onclick = () => goBack(() => go("masters"));
   app.querySelectorAll("[data-share]").forEach(btn => btn.onclick = async () => {
     const link = location.origin + location.pathname + "#m-" + m.id, note = btn.nextElementSibling;
     try { await navigator.clipboard.writeText(link); note.textContent = "Ссылка на профиль скопирована. Отправьте её в любой мессенджер."; }
@@ -1654,6 +1675,7 @@ function openSheet(title, html, bind, top){
 function closeSheet(){ document.querySelectorAll(".sheet,.sheet-bg").forEach(e => e.remove()); }
 
 function viewBook(master, service){
+  remember("book:" + master.id + ":" + service.id, () => viewBook(master, service));
   app.classList.remove("bleed"); window.scrollTo(0,0);
   app.innerHTML = `
     <button class="linkback" id="back">← ${esc(master.display_name)}</button>
@@ -1698,6 +1720,7 @@ async function viewOrders(){
 }
 
 async function viewOrder(id){
+  remember("order:" + id, () => viewOrder(id)); tabs.hidden = false;
   stopChat(); app.classList.remove("bleed"); setTab("profile"); window.scrollTo(0,0);
   const { data: o, error } = await sb.from("orders").select(ORDER_SELECT).eq("id", id).single();
   if (error) return app.innerHTML = `<div class="err">${esc(error.message)}</div>`;
@@ -1776,11 +1799,21 @@ async function upload(file, kind){
    Сфера (товары / услуги) → для услуг название и окошко сферы → раздел (если есть) → теги.
    Теги — метки: страница с тегами «Сантехника» и «Электрика» находится в обоих разделах. */
 const SVC_TREE = {
-  beauty: { tags: ["Массаж", "Маникюр и педикюр", "Брови и ресницы", "Косметология", "Стрижки и укладки", "Здоровье"] },
+  beauty: { subs: {
+    krasota: { name: "Красота", hint: "Волосы, ногти, лицо, макияж", tags: ["Барбершоп", "Брови", "Визаж и макияж", "Депиляция и эпиляция", "Детские стрижки", "Женские стрижки",
+      "Кератин и ботокс для волос", "Косметология", "Маникюр", "Массаж", "Мужские стрижки", "Наращивание волос", "Наращивание ногтей", "Наращивание ресниц",
+      "Окрашивание волос", "Парикмахерская", "Педикюр", "Перманентный макияж", "Пирсинг", "Ресницы", "Свадебные причёски", "Солярий", "СПА-процедуры",
+      "Татуировки", "Укладки", "Уход за лицом", "Уход за телом"] },
+    zdorovie: { name: "Здоровье", hint: "Тело, движение, самочувствие", tags: ["Диетолог и нутрициолог", "Йога", "Лечебный массаж", "Логопед", "Мануальная терапия",
+      "Остеопатия", "Персональный тренер", "Пилатес", "Психолог", "Реабилитация", "Сиделки и уход", "Стретчинг"] } } },
   repair: { subs: {
-    remont: { name: "Ремонт", hint: "Починить и обновить то, что уже построено", tags: ["Сантехника", "Электрика", "Механика", "Монтаж", "Отделка", "Мелкий ремонт"] },
+    remont: { name: "Ремонт", hint: "Починить и обновить то, что уже построено", tags: ["Сантехника", "Электрика", "Механика", "Монтаж", "Отделка", "Мелкий ремонт",
+      "Плитка", "Малярные работы", "Сборка мебели", "Окна и двери", "Полы", "Потолки", "Отопление", "Кондиционеры", "Муж на час"] },
     stroy:  { name: "Строительство", hint: "Построить то, чего ещё нет", tags: ["Заборы"] } } },
-  home:   { tags: ["Уборка", "Химчистка", "Ремонт одежды и обуви", "Изготовление ключей", "Ювелирная мастерская"] },
+  home:   { tags: ["Уборка квартир и домов", "Генеральная уборка", "Уборка после ремонта", "Мойка окон", "Химчистка мебели и ковров", "Химчистка одежды",
+    "Стирка и глажка", "Ремонт одежды", "Пошив одежды", "Ремонт обуви", "Ремонт сумок", "Изготовление ключей", "Заточка ножей", "Ювелирная мастерская",
+    "Няни", "Домработницы", "Повар на дом", "Помощь по хозяйству", "Выгул собак", "Передержка животных", "Груминг", "Садовник", "Уход за растениями",
+    "Уборка снега", "Вывоз мусора", "Дезинсекция"] },
   tech:   { tags: ["Телефоны", "Компьютеры", "Бытовая техника", "Часы"] },
   auto:   { tags: ["Ремонт авто", "Шиномонтаж", "Мойка", "Диагностика"] },
   edu:    { tags: ["Репетиторы", "Иностранные языки", "Музыка", "Курсы"] },
@@ -1789,6 +1822,7 @@ const SVC_TREE = {
 };
 let post = { title: "", cat: null, sub: null, tags: [] };
 function viewPost(step = "start"){
+  remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
   stopChat(); closeSheet(); app.classList.remove("bleed"); setTab("mine"); window.scrollTo(0, 0);
   const back = to => `<button class="linkback" data-to="${to}">← Назад</button>`;
   const tile = (k, name, sub, ic) => `<button class="ptile glass" data-pick="${k}">${ic ? `<span class="pic">${ic}</span>` : ""}<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
@@ -1805,9 +1839,10 @@ function viewPost(step = "start"){
       <div class="ptiles">${Object.keys(SVC_TREE).map(k => tile(k, CATS[k], "", catIcon(k))).join("")}</div>`;
   else if (step === "subs") h = back("services") + `<h1>${esc(CATS[post.cat])}</h1><div class="ptiles">${Object.entries(node.subs).map(([k, s]) => tile(k, s.name, s.hint)).join("")}</div>`;
   else if (step === "tags") {
-    const all = [...new Set([...(leaf?.tags || []), ...post.tags])];
+    const all = [...new Set([...(leaf?.tags || []), ...post.tags])].sort((a, b) => a.localeCompare(b, "ru"));
     h = back(node?.subs ? "subs" : "services") + `<h1>${esc(node?.subs ? leaf.name : CATS[post.cat])}</h1>
       <p class="muted" style="margin:0 0 12px">Отметьте всё, чем занимаетесь. Вашу страницу найдут в каждом отмеченном разделе.</p>
+      ${all.length > 10 ? `<input id="pfind" placeholder="Найти: например, маникюр" style="margin:0 0 12px">` : ""}
       <div class="ptags">${all.map(t => `<button class="chip ${post.tags.includes(t) ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
       <div class="row" style="gap:8px;margin:14px 0"><input id="ptag" placeholder="Свой вариант" maxlength="40" style="flex:1;margin:0"><button class="btn sm glassy" id="paddtag">Добавить</button></div>
       <button class="btn" id="pnext" ${post.tags.length ? "" : "disabled"}>Далее</button>
@@ -1827,6 +1862,9 @@ function viewPost(step = "start"){
   app.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => {
     const t = b.dataset.tag, i = post.tags.indexOf(t); i < 0 ? post.tags.push(t) : post.tags.splice(i, 1);
     b.classList.toggle("on", i < 0); app.querySelector("#pnext").disabled = !post.tags.length; });
+  const pf = app.querySelector("#pfind");
+  if (pf) pf.oninput = () => { const q = pf.value.trim().toLowerCase();
+    app.querySelectorAll("[data-tag]").forEach(b => b.hidden = q && !b.dataset.tag.toLowerCase().includes(q) && !b.classList.contains("on")); };
   const add = app.querySelector("#paddtag");
   if (add) add.onclick = () => { const v = app.querySelector("#ptag").value.trim().replace(/\s+/g, " "); if (!v) return;
     if (!post.tags.includes(v)) post.tags.push(v); viewPost("tags"); };
@@ -1837,6 +1875,7 @@ const tagsOf = m => (m?.design?.tags) || [];
 
 /* mode "me" — «Профиль»: личные данные; mode "page" — «＋»: своя страница мастера или магазина */
 async function viewProfile(mode = "me", init = null){
+  remember("tab:" + (mode === "page" ? "page" : "profile"), () => viewProfile(mode, init)); tabs.hidden = false;
   await loadProfile();
   const p = profile || {}, pg = mode === "page";
   if (pg) setTab("mine");
