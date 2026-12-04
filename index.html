@@ -1759,7 +1759,8 @@ async function viewProfile(){
   const p = profile || {};
   let theme = p.theme || "warm";
   app.innerHTML = `
-    <h1 style="margin-bottom:16px">Профиль</h1>
+    <h1 style="margin-bottom:4px">Здравствуйте${p.display_name ? ", " + esc(p.display_name.split(" ")[0]) : ""}!</h1>
+    <p class="muted" style="margin:0 0 16px">Это ваш личный кабинет${me?.email ? " · " + esc(me.email) : ""}</p>
     ${p.is_master ? "" : `<div class="card glass">
       <h2 style="margin-top:0">Создайте свою страницу</h2>
       <p class="muted" style="margin:0 0 12px">Магазин, салон или частный мастер: своя страница с фото, услугами и ценами, которую увидят все на главной.</p>
