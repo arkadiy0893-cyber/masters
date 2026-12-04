@@ -1091,7 +1091,8 @@ const hist = []; let histIdx = -1, histReplay = false;
 function remember(key, fn, url){
   if (histReplay) return;
   const u = url || location.pathname;
-  if (hist[histIdx]?.key === key) { hist[histIdx].fn = fn; try { history.replaceState({ i: histIdx }, "", u); } catch(e){} return; }
+  const own = k => k === "site" || k === "m:" + me?.id;   // своя страница и её правка — один шаг истории
+  if (hist[histIdx] && (hist[histIdx].key === key || (own(hist[histIdx].key) && own(key)))) { hist[histIdx].key = key; hist[histIdx].fn = fn; try { history.replaceState({ i: histIdx }, "", u); } catch(e){} return; }
   hist.length = histIdx + 1; hist.push({ key, fn }); histIdx = hist.length - 1;
   try { histIdx === 0 ? history.replaceState({ i: 0 }, "", u) : history.pushState({ i: histIdx }, "", u); } catch(e){}
 }
@@ -1300,7 +1301,12 @@ const SLIDE_TYPES = { main:"Главный", prices:"Прайс-лист", about
   contacts:"Контакты и адрес", reviews:"Отзывы", video:"Видео", links:"Ссылки", promo:"Акция", certs:"Сертификаты" };
 /* цвет и форма своей кнопки */
 const BTN_BG = ["", "#ffffff", "#1d1a18", "#e5483b", "#f08a24", "#f2c94c", "#2f7d4f", "#2a8c9c", "#2a5db0", "#7b4fc9", "#d6467e"];
-const btnStyle = b => { let st = ""; if (b.bg) { const light = /^#(fff|ffffff|f2c94c)$/i.test(b.bg); st += `background:${b.bg};border-color:${b.bg};color:${light ? "#1d1a18" : "#fff"};text-shadow:none;`; }
+const hexA = (h, a) => { const m = /^#([0-9a-f]{6})$/i.exec(h || ""); if (!m) return h; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const btnStyle = b => { let st = ""; const a = b.ba == null ? 1 : b.ba / 100;
+  if (b.bg) { const light = /^#(fff|ffffff|f2c94c)$/i.test(b.bg) && a > .5; st += `background:${hexA(b.bg, a)};border-color:${b.bg};color:${light ? "#1d1a18" : "#fff"};text-shadow:none;`; }
+  if (b.oc === "none") st += "border-color:transparent;"; else if (b.oc) st += `border-color:${b.oc};`;
+  if (b.ow != null) st += `border-width:${+b.ow}px;border-style:solid;`;
+  if (b.fs) st += `font-size:${+b.fs}px;`; if (b.hh) st += `min-height:${+b.hh}px;`;
   if (b.r != null) st += `border-radius:${+b.r}px;`; return st; };
 /* оформление страницы: фото, текст, линия, рамка — свободно на экране, как кнопки */
 const safeImg = u => /^(https:|data:image\/|blob:)/.test(u || "") ? u : "";
@@ -1322,7 +1328,9 @@ const slideBg = (m, sl, i) => sl.image_url || (i === 0 ? coverOf(m) : roomArt(m.
 
 async function viewMaster(id){
   const own = me && id === me.id;
-  remember("m:" + id, () => own ? openMyPage() : viewMaster(id), location.pathname + "#m-" + id); tabs.hidden = false;
+  if (own && siteEdit) remember("site", () => { siteEdit = true; viewMaster(id); }, location.pathname + "#m-" + id);
+  else remember("m:" + id, () => own ? openMyPage() : viewMaster(id), location.pathname + "#m-" + id);
+  tabs.hidden = false;
   stopChat(); closeSheet();
   const m = mastersCache.find(x => x.id === id); if (!m) return own ? openMyPage() : go("masters");
   lastMasterId = m.id;
@@ -1455,11 +1463,29 @@ async function viewMaster(id){
     const save = () => { clearTimeout(saveT); saveT = setTimeout(async () => { m.slides = slides; if (profile) profile.slides = slides; await sb.from("profiles").update({ slides }).eq("id", me.id); }, 500); };
     const bar = document.createElement("div"); bar.className = "sitebar";
     const setBar = () => { bar.innerHTML = editIdx == null
-        ? `<span>Удержите палец на странице, чтобы её изменить</span><button class="btn sm glassy" data-sb="add0">＋ Добавить</button><button class="btn sm glassy" data-sb="look">Оформление</button><button class="btn sm" data-sb="done">Готово</button>`
+        ? `<span>Удержите палец на странице, чтобы её изменить</span><button class="btn sm glassy" data-sb="add0">＋ Добавить</button><button class="btn sm glassy" data-sb="more">Ещё ⋯</button><button class="btn sm" data-sb="done">Готово</button>`
         : `<span>«${esc(pageTitle(vis[editIdx], m))}»: двигайте кнопки, удержите кнопку — её настройки</span><button class="btn sm glassy" data-sb="add">＋ Добавить</button><button class="btn sm" data-sb="end">Готово</button>`;
       bar.querySelectorAll("[data-sb]").forEach(b => b.onclick = () => ({ done: finish, add: addMenu, end: endPage, add0: () => { startPage(curIdx()); setTimeout(addMenu, 420); },
-        look: () => { siteEdit = false; bar.remove(); page.classList.remove("siteedit"); const e = app.querySelector("#edit"); if (e) e.click(); } })[b.dataset.sb]()); };
+        more: moreMenu, arrEnd: arrEnd })[b.dataset.sb]()); };
     page.appendChild(bar); page.classList.add("siteedit"); setBar();
+    /* «Ещё»: оформление, расстановка главной, все страницы, личные данные */
+    const moreMenu = () => { const { mn, close } = sheet(`<div class="wm-q"><b>Ещё</b></div>
+        <button class="wi" data-m="arr"><i>✥</i>Расставить аватарку, имя и кнопки главной</button>
+        <button class="wi" data-m="look"><i>◐</i>Оформление: шрифты, заливка и окантовка кнопок, тема</button>
+        <button class="wi" data-m="info"><i>✎</i>Описание, услуги, работы</button>
+        <button class="wi" data-m="list"><i>☰</i>Все страницы списком</button>
+        <button class="wi" data-m="me"><i>☺</i>Личные данные и выход</button>
+        <button class="wi cancel" data-m="x">Отмена</button>`);
+      const act = { x: close,
+        arr: () => { close(); goIdx(0); setTimeout(() => { track.style.overflow = "hidden"; arrange(page, true, D); bar.innerHTML = `<span>Перетащите аватарку, имя и кнопки главной</span><button class="btn sm" data-sb="arrEnd">Готово</button>`;
+          bar.querySelector("[data-sb]").onclick = arrEnd; }, 350); },
+        look: () => { close(); bar.remove(); page.classList.remove("siteedit"); const e = app.querySelector("#edit"); if (e) e.click(); },
+        info: () => { close(); siteEdit = false; go("page"); },
+        list: () => { close(); siteEdit = false; viewPages(); },
+        me: () => { close(); viewProfile("me"); } };
+      mn.querySelectorAll("[data-m]").forEach(b => b.onclick = act[b.dataset.m]); };
+    const arrEnd = async () => { arrange(page, false, D); track.style.overflow = ""; m.design = { ...D };
+      await sb.from("profiles").update({ design: m.design }).eq("id", me.id); setBar(); };
     const finish = () => { siteEdit = false; clearTimeout(saveT); sb.from("profiles").update({ slides }).eq("id", me.id).then(() => viewMaster(m.id)); };
     const rerender = (keep) => { clearTimeout(saveT); m.slides = slides; if (profile) profile.slides = slides;
       sb.from("profiles").update({ slides }).eq("id", me.id).then(() => { if (keep != null) { lastSlide[m.id] = keep; resumeSlide = true; } viewMaster(m.id); }); };
@@ -1574,7 +1600,8 @@ async function viewMaster(id){
           <label class="wi"><i>▣</i>${e.url ? "Заменить фото в окне" : "Добавить фото в окно"}<input type="file" accept="image/*" hidden data-f2="img"></label>${e.url ? `<button class="wi" data-b="noimg"><i>✕</i>Убрать фото из окна</button>` : ""}
           <label class="wm-l">Фон окна</label><div class="wm-col">${["#000000", "#ffffff", ...BTN_BG.filter(c => c && !/^#(fff|ffffff|1d1a18)$/i.test(c))].map(c => `<button data-wb="${c}" class="${(e.bg || "#000000") === c ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>
           <label class="wm-l">Прозрачность фона</label><input type="range" data-f="a" min="0" max="100" value="${e.a == null ? 55 : e.a}">
-          <label class="wm-l">Рамка</label><input type="range" data-f="th" min="0" max="8" value="${e.th ?? 1}">
+          <label class="wm-l">Окантовка</label><div class="wm-col">${["rgba(255,255,255,.6)", "#ffffff", "#1d1a18", "#e5483b", "#f2c94c", "#2a5db0"].map(c => `<button data-wbc="${c}" class="${(e.bc || "rgba(255,255,255,.6)") === c ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>
+          <input type="range" data-f="th" min="0" max="8" value="${e.th ?? 1}" aria-label="Толщина окантовки">
           <div class="wm-row">${[["0", "Прямые углы"], ["12", "Скруглённые"], ["28", "Сильно"]].map(([r, n]) => `<button data-r="${r}" class="${String(e.r || 0) === r ? "ok" : ""}">${n}</button>`).join("")}</div>
           <div class="wm-row"><button data-al="left" class="${!e.al || e.al === "left" ? "ok" : ""}">Слева</button><button data-al="center" class="${e.al === "center" ? "ok" : ""}">По центру</button></div>
           <label class="wm-l">Цвет текста</label>` : ""}
@@ -1596,6 +1623,7 @@ async function viewMaster(id){
       mn.querySelectorAll("[data-rot]").forEach(c => c.onclick = () => { e.rot = +c.dataset.rot; mn.querySelectorAll("[data-rot]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
       mn.querySelectorAll("[data-r]").forEach(c => c.onclick = () => { e.r = +c.dataset.r; mn.querySelectorAll("[data-r]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
       mn.querySelectorAll("[data-al]").forEach(c => c.onclick = () => { e.al = c.dataset.al; mn.querySelectorAll("[data-al]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
+      mn.querySelectorAll("[data-wbc]").forEach(c => c.onclick = () => { e.bc = c.dataset.wbc; mn.querySelectorAll("[data-wbc]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
       mn.querySelectorAll("[data-wb]").forEach(c => c.onclick = () => { e.bg = c.dataset.wb; mn.querySelectorAll("[data-wb]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
       const ni = mn.querySelector('[data-b="noimg"]'); if (ni) ni.onclick = () => { delete e.url; redraw(); close(); };
       const bb = mn.querySelector("[data-bb]"); if (bb) bb.onclick = () => { e.b = !e.b; bb.classList.toggle("ok", e.b); redraw(); };
@@ -1616,7 +1644,12 @@ async function viewMaster(id){
         <input class="wm-in" data-f="url" placeholder="https://…" value="${esc(isUrl && b.go !== "url" ? b.go : "")}" ${isUrl ? "" : "hidden"}>
         <label class="wm-l">Цвет</label><div class="wm-col">${BTN_BG.map(c => `<button data-c="${c}" class="${(b.bg || "") === c ? "on" : ""}" style="${c ? "background:" + c : ""}" aria-label="${c || "Как у страницы"}">${c ? "" : "∅"}</button>`).join("")}</div>
         <label class="wm-l">Форма</label><div class="wm-row">${[["0", "Прямая"], ["12", "Скруглённая"], ["999", "Круглая"]].map(([r, n]) => `<button data-r="${r}" class="${String(b.r ?? "") === r ? "ok" : ""}">${n}</button>`).join("")}</div>
+        <label class="wm-l">Прозрачность заливки</label><input type="range" data-f="ba" min="0" max="100" value="${b.ba == null ? 100 : b.ba}">
+        <label class="wm-l">Окантовка</label><div class="wm-col">${["", "#ffffff", "#1d1a18", "#e5483b", "#f2c94c", "#2a5db0", "none"].map(c => `<button data-oc="${c}" class="${(b.oc || "") === c ? "on" : ""}" style="${c && c !== "none" ? "background:" + c : ""}" aria-label="${c || "как у страницы"}">${c === "none" ? "✕" : c ? "" : "∅"}</button>`).join("")}</div>
+        <input type="range" data-f="ow" min="0" max="8" value="${b.ow ?? 1}" aria-label="Толщина окантовки">
+        <label class="wm-l">Размер текста</label><input type="range" data-f="fs" min="11" max="30" value="${b.fs || 15}">
         <label class="wm-l">Ширина</label><input type="range" data-f="w" min="20" max="100" value="${sl.bpos?.[k]?.w || 60}">
+        <label class="wm-l">Высота</label><input type="range" data-f="hh" min="28" max="120" value="${b.hh || 48}">
         <div class="wm-row"><button class="del" data-b="del">Удалить</button><button class="ok" data-b="ok">Готово</button></div>`);
       const el = () => secEl(editIdx)?.querySelector(`.ufree [data-bk="${k}"]`);
       const restyle = () => { const e = el(); if (!e) return; e.querySelector(".tx").textContent = b.label; e.setAttribute("style", `left:${sl.bpos[k].x}%;top:${sl.bpos[k].y}%;width:${sl.bpos[k].w}%;${btnStyle(b)}`); save(); };
@@ -1629,6 +1662,8 @@ async function viewMaster(id){
       mn.querySelectorAll("[data-c]").forEach(c => c.onclick = () => { b.bg = c.dataset.c || undefined; mn.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === c)); restyle(); });
       mn.querySelectorAll("[data-r]").forEach(c => c.onclick = () => { b.r = +c.dataset.r; mn.querySelectorAll("[data-r]").forEach(x => x.classList.toggle("ok", x === c)); restyle(); });
       mn.querySelector('[data-f="w"]').oninput = e => { sl.bpos[k].w = +e.target.value; sl.bpos[k].x = Math.min(sl.bpos[k].x, 100 - sl.bpos[k].w); restyle(); };
+      ["ba", "ow", "fs", "hh"].forEach(f => { mn.querySelector(`[data-f="${f}"]`).oninput = e => { b[f] = +e.target.value; restyle(); }; });
+      mn.querySelectorAll("[data-oc]").forEach(c => c.onclick = () => { b.oc = c.dataset.oc || undefined; mn.querySelectorAll("[data-oc]").forEach(x => x.classList.toggle("on", x === c)); restyle(); });
       mn.querySelector('[data-b="ok"]').onclick = () => { if (b.go === "url") { urlIn.focus(); return; } close(); };
       mn.querySelector('[data-b="del"]').onclick = () => { b.label = ""; delete sl.bpos[k]; el()?.remove(); save(); close(); }; };
     /* --- пальцы: удержание и перетаскивание --- */
