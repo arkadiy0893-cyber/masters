@@ -332,6 +332,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .tile .badge{position:absolute;z-index:2;top:8px;left:8px}
 .tile .info{position:absolute;z-index:2;left:6px;right:6px;bottom:6px;border-radius:2px;padding:8px 10px}
 .info .name{font-weight:650;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info .name.ttl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .info .sub{font-size:12px;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .info .r2{display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:13px;font-weight:650}
 .ad-empty{aspect-ratio:3/4;border-radius:20px;display:grid;place-items:center;text-align:center;padding:14px;font-size:13px;color:var(--muted);border:1.5px dashed var(--muted)}
@@ -1485,12 +1486,12 @@ let adsCache = null;   // null — таблицы рекламы ещё нет, 
 const isAd = m => adsCache ? !!m._ad : (m.promoted_until && new Date(m.promoted_until) > new Date());
 function tile(m, ad){
   const prices = m.services.map(s => +s.price).filter(v => v > 0);
-  return `<button class="tile" data-master="${m.id}" ${m._lid ? `data-l="${esc(m._lid)}"` : ""} aria-label="${esc(m.display_name)}">
+  return `<button class="tile" data-master="${m.id}" ${m._lid ? `data-l="${esc(m._lid)}"` : ""} aria-label="${esc(m._lid ? m.specialty || m.display_name : m.display_name)}">
     <img class="cover" src="${m.avatar_url || art(m.id, m.theme || "warm")}" alt="">
     <span class="badge pill ${ad ? "txt" : ""} on-img">${ad ? "Реклама" : smiley(m.rating, 18)}</span>
     <div class="info on-img">
-      <div class="name">${esc(m.display_name)}</div>
-      <div class="sub">${esc(m.specialty || "Мастер")}</div>
+      ${m._lid ? `<div class="name ttl">${esc(m.specialty || "Объявление")}</div>`   /* у объявления главное — его название, имя мастера не нужно */
+        : `<div class="name">${esc(m.display_name)}</div><div class="sub">${esc(m.specialty || "Мастер")}</div>`}
       <div class="r2"><span>${m._price != null ? (m._from ? "от " : "") + money(m._price) : m.show_prices && prices.length ? "от " + money(Math.min(...prices)) : ""}</span>${ad ? smiley(m.rating, 18) : ""}</div>
     </div></button>`;
 }
@@ -3019,7 +3020,7 @@ function viewPost(step = "start"){
     const ph = post.photo || "";
     h = back("tags") + `<h1>${post.editId ? "Изменить объявление" : "Объявление"}</h1>
       <p class="muted" style="margin:0 0 12px">Так объявление будет выглядеть на главной. Фото — только для него, ваша страница и аватарка не меняются.</p>
-      <div class="lnew"><label class="tile lprev ${ph ? "" : "empty"}" id="lprev"><img class="cover" src="${esc(ph)}" alt="" ${ph ? "" : "hidden"}><span class="lph" ${ph ? "hidden" : ""}><b>＋</b>Добавить фото</span><input type="file" id="lphoto2" accept="image/*" multiple hidden><div class="info on-img"><div class="name">${esc(profile?.display_name || "")}</div><div class="sub">${esc(post.title || "Название")}</div></div></label>
+      <div class="lnew"><label class="tile lprev ${ph ? "" : "empty"}" id="lprev"><img class="cover" src="${esc(ph)}" alt="" ${ph ? "" : "hidden"}><span class="lph" ${ph ? "hidden" : ""}><b>＋</b>Добавить фото</span><input type="file" id="lphoto2" accept="image/*" multiple hidden><div class="info on-img"><div class="name ttl">${esc(post.title || "Название")}</div></div></label>
         <div class="lside" style="min-width:0"><label style="margin-top:0">Ещё фото (до 9)</label><div class="lphotos">${(post.photos || []).map((u, k) => `<span><img src="${esc(u)}" alt="" data-lpv="${k + 1}" style="cursor:pointer"><button data-lrm="${k}" aria-label="Убрать">✕</button></span>`).join("")}${(post.photos || []).length < 9 ? `<label>＋<input type="file" id="lmore" accept="image/*" multiple hidden></label>` : ""}</div>
         ${ph ? `<button type="button" class="btn sm glassy lpall" data-lpv="0"><span>Посмотреть все фото и выбрать главное</span> (${1 + (post.photos || []).length})</button>` : ""}
         <p class="muted" style="font-size:13px">Можно выбрать сразу до 10 фото. Первое станет обложкой — лучше вертикальное.</p></div></div>
@@ -3036,7 +3037,7 @@ function viewPost(step = "start"){
   }
   else if (step === "done") h = `<h1>Учебное объявление готово</h1>
       <p class="muted" style="margin:0 0 12px">Так оно выглядело бы на главной. Его никто не видит, в базу оно не попало и исчезнет, когда вы уйдёте с этой страницы.</p>
-      <div class="lnew"><div class="tile lprev"><img class="cover" src="${esc(post.photo || "")}" alt=""><div class="info on-img"><div class="name">${esc(profile?.display_name || "")}</div><div class="sub">${esc(post.title || "")}</div></div></div>
+      <div class="lnew"><div class="tile lprev"><img class="cover" src="${esc(post.photo || "")}" alt=""><div class="info on-img"><div class="name ttl">${esc(post.title || "")}</div></div></div>
         <div class="lside">${post.price != null ? `<p><b>${post.priceFrom ? "от " : ""}${post.price.toLocaleString("ru-RU")} ₽</b></p>` : ""}<div class="ptags">${post.tags.map(t => `<span class="chip on">${esc(t)}</span>`).join("")}</div></div></div>
       ${post.desc ? `<p style="white-space:pre-wrap">${esc(post.desc)}</p>` : ""}
       <button class="btn" data-real style="margin-top:12px">Выложить его по-настоящему</button>
@@ -3138,7 +3139,7 @@ function viewPost(step = "start"){
   app.querySelectorAll("[data-lpv]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); photoViewer(+b.dataset.lpv); });
   const lmo = app.querySelector("#lmore"); if (lmo) lmo.onchange = async () => { const er = app.querySelector("#perr");
     try { post.photos = post.photos || []; post.photos.push(...await upMany([...lmo.files].slice(0, 9 - post.photos.length), false)); viewPost("listing"); } catch(e){ showErr(er, e); viewPost("listing"); } };
-  const lt = app.querySelector("#ltitle"); if (lt) lt.oninput = () => { post.title = lt.value; const n = app.querySelector("#lprev .sub"); if (n) n.textContent = lt.value || "Название"; };
+  const lt = app.querySelector("#ltitle"); if (lt) lt.oninput = () => { post.title = lt.value; const n = app.querySelector("#lprev .ttl"); if (n) n.textContent = lt.value || "Название"; };
   const pub = app.querySelector("#lpub");
   if (pub) pub.onclick = async () => {
     const er = app.querySelector("#perr"), title = (post.title || "").trim();
