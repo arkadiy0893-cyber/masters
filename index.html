@@ -2893,6 +2893,23 @@ function photoViewer(k = 0){
     sync(); };
   render();
 }
+// Свои варианты, которые написали 3+ мастера в этой сфере, становятся обычными разделами (функция learned_tags)
+let LEARNED_DONE = false;
+function applyLearned(rows){
+  if (LEARNED_DONE || !Array.isArray(rows)) return; LEARNED_DONE = true; let n = 0;
+  for (const r of rows) { const node = SVC_TREE[r.cat]; if (!node) continue;
+    const leaf = node.subs ? node.subs[r.sub] : node; if (!leaf?.tags) continue;
+    if (svcIndex().some(x => x.tag && x.tag.toLowerCase() === String(r.t).toLowerCase())) continue;
+    leaf.tags.push(String(r.t)); n++; SVC_INDEX = null; }
+  return n;
+}
+function loadLearned(){
+  if (LEARNED_DONE || loadLearned.busy) return; loadLearned.busy = true;
+  try { const c = JSON.parse(localStorage.getItem("mr_learned") || "null"); if (c && Date.now() - c.at < 432e5) return applyLearned(c.d); } catch(e){}
+  if (!sb?.rpc) return;
+  Promise.resolve(sb.rpc("learned_tags")).then(r => { if (r?.error || !Array.isArray(r?.data)) return;
+    applyLearned(r.data); try { localStorage.setItem("mr_learned", JSON.stringify({ at: Date.now(), d: r.data })); } catch(e){} }).catch(() => {});
+}
 // Статистика «какие разделы берут вместе» — из базы (функция tag_pairs), кэш на 12 часов
 let TAG_STATS = null;
 function loadTagStats(){
@@ -2917,7 +2934,7 @@ function relatedTags(sel){
 const POP_SPHERES = ["beauty", "repair", "home", "tech", "auto", "moving"];
 let post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null };
 function viewPost(step = "start"){
-  loadTagStats(); remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
+  loadTagStats(); loadLearned(); remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
   stopChat(); closeSheet(); app.classList.remove("bleed"); setTab("mine"); window.scrollTo(0, 0);
   const back = to => `<button class="linkback" data-to="${to}">← Назад</button>`;
   const tile = (k, name, sub, ic) => `<button class="ptile glass" data-pick="${k}">${ic ? `<span class="pic">${ic}</span>` : ""}<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
@@ -3024,8 +3041,12 @@ function viewPost(step = "start"){
     if (hasPop) box.hidden = !q;
     app.querySelectorAll("#palpha [data-tag]").forEach(b => { const t = normQ(b.dataset.tag); b.hidden = !!q && !(t.startsWith(q) || wordStart(t, q)); }); };
   const add = app.querySelector("#paddtag");
-  if (add) add.onclick = () => { const v = app.querySelector("#ptag").value.trim().replace(/\s+/g, " "); if (!v) return;
+  if (add) add.onclick = () => { let v = app.querySelector("#ptag").value.trim().replace(/\s+/g, " "); if (!v) return;
+    // если такой раздел уже есть (другим регистром) — берём его, чтобы свои варианты разных мастеров совпадали
+    const same = svcIndex().find(x => x.tag && x.tag.toLowerCase() === v.toLowerCase());
+    v = same ? same.tag : v[0].toUpperCase() + v.slice(1);
     if (!post.tags.includes(v)) post.tags.push(v); viewPost("tags"); };
+  const ptg = app.querySelector("#ptag"); if (ptg) ptg.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add?.click(); } };
   const nx = app.querySelector("#pnext");
   if (nx) nx.onclick = () => viewPost("listing");
   /* последний шаг: фото и название объявления */

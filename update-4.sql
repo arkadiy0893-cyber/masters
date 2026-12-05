@@ -23,3 +23,18 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.tag_pairs() from public;
 grant execute on function public.tag_pairs() to anon, authenticated;
+
+-- Свои варианты мастеров становятся общими разделами, когда их написали хотя бы 3 разных мастера
+-- в одной и той же сфере (выдуманные демо-мастера не считаются).
+create or replace function public.learned_tags()
+returns table(t text, cat text, sub text, c int)
+language sql stable security definer set search_path = public as $$
+  select x.t, l.category, coalesce(l.sub, ''), count(distinct l.owner_id)::int
+    from public.listings l, unnest(l.tags) as x(t)
+   where l.category is not null and length(x.t) between 2 and 40
+     and not exists (select 1 from auth.users u where u.id = l.owner_id and u.email like '%@demo.masters')
+   group by 1, 2, 3
+  having count(distinct l.owner_id) >= 3;
+$$;
+revoke all on function public.learned_tags() from public;
+grant execute on function public.learned_tags() to anon, authenticated;
