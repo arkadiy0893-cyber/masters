@@ -108,6 +108,10 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .mp .ufree .uel{position:absolute;box-sizing:border-box;pointer-events:none;object-fit:cover;transform-origin:center;line-height:1.25;text-shadow:0 1px 4px rgba(0,0,0,.45);white-space:pre-wrap;overflow-wrap:anywhere}
 .mp .ufree .uframe,.mp .ufree .uline{text-shadow:none}
 .mp .ufree .uwin{padding:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-shadow:none;line-height:1.45}
+.mp .ufree .uwin .uwi{line-height:1;margin-bottom:6px;text-shadow:none}
+.wmenu .wm-ics{display:flex;flex-wrap:wrap;gap:6px;margin:0 4px 6px}
+.wmenu .wm-ics button{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font-size:18px;cursor:pointer;padding:0}
+.wmenu .wm-ics button.on{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a}
 .mp .ufree .uwin img{display:block;width:100%;max-height:40vh;object-fit:cover;border-radius:inherit;margin-bottom:8px}
 .wmenu .wm-bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 4px 8px}
 .wmenu .wm-bgs button{position:relative;aspect-ratio:3/4;border:1px solid rgba(255,255,255,.3);background-size:cover;background-position:center;cursor:pointer;padding:0;border-radius:10px;overflow:hidden}
@@ -1226,8 +1230,9 @@ async function viewMasters(){
   app.querySelector("#drawerBg").onclick = () => openDrawer(false);
   app.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { feedFilter.chip = b.dataset.cat; viewMasters(); });
   const clr = app.querySelector("#clr"); if (clr) clr.onclick = () => { feedFilter.chip = "all"; viewMasters(); };
-  app.querySelector("#q").oninput = e => { feedFilter.q = e.target.value; renderFeed(); };
+  app.querySelector("#q").oninput = e => { feedFilter.q = e.target.value; feedScroll = 0; renderFeed(); };
   renderFeed();
+  if (feedScroll) { const y = feedScroll; requestAnimationFrame(() => { window.scrollTo(0, y); setTimeout(() => window.scrollTo(0, y), 120); }); }
 }
 /* ===== Реклама =====
    Купил рекламу — объявление сразу наверху, остальные сдвигаются вниз. Дальше все крутятся по кругу: каждый час круг сдвигается на одно место.
@@ -1309,6 +1314,7 @@ const btnStyle = b => { let st = ""; const a = b.ba == null ? 1 : b.ba / 100;
   if (b.fs) st += `font-size:${+b.fs}px;`; if (b.hh) st += `min-height:${+b.hh}px;`;
   if (b.r != null) st += `border-radius:${+b.r}px;`; return st; };
 /* оформление страницы: фото, текст, линия, рамка — свободно на экране, как кнопки */
+const WIN_ICONS = ["★", "♥", "✓", "☎", "✉", "⌂", "⚑", "⏱", "✂", "⚙", "⚒", "⚡", "☀", "✿", "♫", "✈", "☕", "✎", "➜", "%", "₽"];
 const safeImg = u => /^(https:|data:image\/|blob:)/.test(u || "") ? u : "";
 function elHtml(e, j){
   const box = `left:${+e.x}%;top:${+e.y}%;width:${+e.w}%;`, col = e.c || "#ffffff";
@@ -1317,7 +1323,8 @@ function elHtml(e, j){
   if (e.t === "frame") return `<div class="uel uframe" data-ek="${j}" style="${box}height:${+e.h}%;border:${+(e.th || 3)}px solid ${esc(col)};border-radius:${+(e.r || 0)}px"></div>`;
   if (e.t === "win") { const a = e.a == null ? 55 : +e.a, bgc = e.bg || "#000000";
     const rgb = bgc.replace("#", "").match(/../g).map(h => parseInt(h, 16)).join(",");
-    return `<div class="uel uwin" data-ek="${j}" style="${box}${e.h ? `min-height:${+e.h}%;` : ""}background:rgba(${rgb},${a / 100});border:${+(e.th ?? 1)}px solid ${esc(e.bc || "rgba(255,255,255,.6)")};border-radius:${+(e.r || 0)}px;color:${esc(col)};font-size:${+(e.fs || 16)}px;text-align:${e.al || "left"}">${safeImg(e.url) ? `<img src="${esc(safeImg(e.url))}" alt="" draggable="false">` : ""}${e.text ? `<div class="uwt">${esc(e.text)}</div>` : ""}</div>`; }
+    const icon = e.ic ? `<div class="uwi" style="font-size:${+(e.is || 32)}px;color:${esc(e.icc || col)};text-align:${e.al || "left"}">${esc(e.ic)}</div>` : "";
+    return `<div class="uel uwin" data-ek="${j}" style="${box}${e.h ? `min-height:${+e.h}%;` : ""}background:rgba(${rgb},${a / 100});border:${+(e.th ?? 1)}px solid ${esc(e.bc || "rgba(255,255,255,.6)")};border-radius:${+(e.r || 0)}px;color:${esc(col)};font-size:${+(e.fs || 16)}px;text-align:${e.al || "left"}">${safeImg(e.url) ? `<img src="${esc(safeImg(e.url))}" alt="" draggable="false">` : ""}${icon}${e.text ? `<div class="uwt">${esc(e.text)}</div>` : ""}</div>`; }
   if (e.t === "text") return `<div class="uel utext" data-ek="${j}" style="${box}color:${esc(col)};font-size:${+(e.fs || 18)}px;font-weight:${e.b ? 700 : 400};text-align:${e.al || "center"}">${esc(e.text || "Текст")}</div>`;
   return "";
 }
@@ -1326,7 +1333,9 @@ const httpsOnly = u => /^https:\/\//i.test((u || "").trim()) ? u.trim() : "";
 const DEFAULT_SLIDES = [{type:"main"},{type:"prices"},{type:"about"},{type:"works"}];
 const slideBg = (m, sl, i) => sl.image_url || (i === 0 ? coverOf(m) : roomArt(m.id + "-" + i + sl.type, m.theme || "warm"));
 
+let feedScroll = 0;   // где был человек в ленте — туда и вернём
 async function viewMaster(id){
+  if (document.getElementById("feed")) feedScroll = window.scrollY;
   const own = me && id === me.id;
   if (own && siteEdit) remember("site", () => { siteEdit = true; viewMaster(id); }, location.pathname + "#m-" + id);
   else remember("m:" + id, () => own ? openMyPage() : viewMaster(id), location.pathname + "#m-" + id);
@@ -1598,6 +1607,9 @@ async function viewMaster(id){
         ${e.t === "win" ? `<label class="wm-l">Текст в окне</label><textarea class="wm-in" data-f="text" rows="3">${esc(e.text || "")}</textarea>
           <label class="wm-l">Размер букв</label><input type="range" data-f="fs" min="10" max="40" value="${e.fs || 16}">
           <label class="wi"><i>▣</i>${e.url ? "Заменить фото в окне" : "Добавить фото в окно"}<input type="file" accept="image/*" hidden data-f2="img"></label>${e.url ? `<button class="wi" data-b="noimg"><i>✕</i>Убрать фото из окна</button>` : ""}
+          <label class="wm-l">Значок</label><div class="wm-ics">${["", ...WIN_ICONS].map(c => `<button data-ic="${c}" class="${(e.ic || "") === c ? "on" : ""}">${c || "∅"}</button>`).join("")}</div>
+          ${e.ic ? `<label class="wm-l">Размер значка</label><input type="range" data-f="is" min="14" max="96" value="${e.is || 32}">
+          <label class="wm-l">Цвет значка</label><div class="wm-col">${["#ffffff", "#1d1a18", ...BTN_BG.filter(c => c && !/^#(ffffff|1d1a18)$/i.test(c))].map(c => `<button data-icc="${c}" class="${(e.icc || "") === c ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>` : ""}
           <label class="wm-l">Фон окна</label><div class="wm-col">${["#000000", "#ffffff", ...BTN_BG.filter(c => c && !/^#(fff|ffffff|1d1a18)$/i.test(c))].map(c => `<button data-wb="${c}" class="${(e.bg || "#000000") === c ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>
           <label class="wm-l">Прозрачность фона</label><input type="range" data-f="a" min="0" max="100" value="${e.a == null ? 55 : e.a}">
           <label class="wm-l">Окантовка</label><div class="wm-col">${["rgba(255,255,255,.6)", "#ffffff", "#1d1a18", "#e5483b", "#f2c94c", "#2a5db0"].map(c => `<button data-wbc="${c}" class="${(e.bc || "rgba(255,255,255,.6)") === c ? "on" : ""}" style="background:${c}"></button>`).join("")}</div>
@@ -1623,6 +1635,8 @@ async function viewMaster(id){
       mn.querySelectorAll("[data-rot]").forEach(c => c.onclick = () => { e.rot = +c.dataset.rot; mn.querySelectorAll("[data-rot]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
       mn.querySelectorAll("[data-r]").forEach(c => c.onclick = () => { e.r = +c.dataset.r; mn.querySelectorAll("[data-r]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
       mn.querySelectorAll("[data-al]").forEach(c => c.onclick = () => { e.al = c.dataset.al; mn.querySelectorAll("[data-al]").forEach(x => x.classList.toggle("ok", x === c)); redraw(); });
+      mn.querySelectorAll("[data-ic]").forEach(c => c.onclick = () => { e.ic = c.dataset.ic || undefined; redraw(); close(); elMenu(sl, j); });
+      mn.querySelectorAll("[data-icc]").forEach(c => c.onclick = () => { e.icc = c.dataset.icc; mn.querySelectorAll("[data-icc]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
       mn.querySelectorAll("[data-wbc]").forEach(c => c.onclick = () => { e.bc = c.dataset.wbc; mn.querySelectorAll("[data-wbc]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
       mn.querySelectorAll("[data-wb]").forEach(c => c.onclick = () => { e.bg = c.dataset.wb; mn.querySelectorAll("[data-wb]").forEach(x => x.classList.toggle("on", x === c)); redraw(); });
       const ni = mn.querySelector('[data-b="noimg"]'); if (ni) ni.onclick = () => { delete e.url; redraw(); close(); };
