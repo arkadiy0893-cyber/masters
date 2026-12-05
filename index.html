@@ -161,8 +161,28 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .arow .amain{flex:1;min-width:0}
 .alim{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .alim input{width:90px;margin:0}
+.lvgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1 * max(16px, env(safe-area-inset-left)));}
+.lvgal::-webkit-scrollbar{display:none}
+.lvgal img{flex:0 0 100%;width:100%;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:center;cursor:zoom-in}
+.lvn{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.lvn i{width:7px;height:7px;border-radius:50%;background:var(--glass-border)}
+.lvn i.on{background:var(--text)}
+.lvp{font-size:24px;font-weight:700;margin:2px 0 8px}
+.lvd{white-space:pre-wrap;line-height:1.5;margin:8px 0}
+.lvm{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:12px;cursor:pointer;color:inherit;font:inherit}
+.lvm img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}
+.lvm>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+.lphotos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.lphotos span{position:relative}
+.lphotos img{width:64px;height:80px;object-fit:cover;display:block}
+.lphotos button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:10px;cursor:pointer;padding:0}
+.lphotos label{width:64px;height:80px;display:grid;place-items:center;border:1.5px dashed var(--glass-border);font-size:24px;cursor:pointer}
 .lnew{display:flex;gap:14px;align-items:flex-start;margin:4px 0 14px}
-.lnew .lprev{width:150px;flex:none;pointer-events:none}
+.lnew .lprev{width:150px;flex:none;cursor:pointer;display:block}
+.lnew .lprev.empty{background:var(--glass);border:1.5px dashed var(--glass-border);aspect-ratio:4/5}
+.lnew .lprev.empty .info{display:none}
+.lnew .lph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:14px;color:var(--muted)}
+.lnew .lph b{font-size:34px;font-weight:300;line-height:1}
 .lnew .lside{flex:1;min-width:0}
 .mylist{display:grid;gap:12px}
 .lrow{display:flex;gap:12px;align-items:flex-start}
@@ -1188,11 +1208,12 @@ let mastersCache = [];
 let feedItems = [];
 const LISTING_OWNER = "id, display_name, city, specialty, category, bio, avatar_url, cover_url, theme, design, slides, rating, promoted_until, show_prices, services(id, title, description, price, duration_min)";
 const asItem = (l, o) => ({ ...o, _lid: l.id, avatar_url: l.photo_url || o.avatar_url, specialty: l.title || o.specialty, category: l.category || o.category,
-  design: { ...(o.design || {}), tags: l.tags || [], sub: l.sub || null }, rating: l.rating ?? o.rating });
+  design: { ...(o.design || {}), tags: l.tags || [], sub: l.sub || null }, rating: l.rating ?? o.rating,
+  _price: l.price ?? null, _from: !!l.price_from, _desc: l.description || "", _photos: [l.photo_url, ...(l.photos || [])].filter(Boolean) });
 async function viewMasters(){
   app.innerHTML = `<h1>Мастера рядом</h1><p class="muted">Загрузка…</p>`;
   let data;
-  const L = await sb.from("listings").select("id, title, photo_url, category, sub, tags, rating, created_at, owner:profiles(" + LISTING_OWNER + ")").order("created_at");
+  const L = await sb.from("listings").select("*, owner:profiles(" + LISTING_OWNER + ")").order("created_at");
   if (!L.error) {
     feedItems = (L.data || []).filter(l => l.owner).map(l => asItem(l, l.owner));
     const own = new Map(); (L.data || []).forEach(l => l.owner && own.set(l.owner.id, l.owner)); mastersCache = [...own.values()];
@@ -1262,13 +1283,13 @@ let adsCache = null;   // null — таблицы рекламы ещё нет, 
 const isAd = m => adsCache ? !!m._ad : (m.promoted_until && new Date(m.promoted_until) > new Date());
 function tile(m, ad){
   const prices = m.services.map(s => +s.price).filter(v => v > 0);
-  return `<button class="tile" data-master="${m.id}" aria-label="${esc(m.display_name)}">
+  return `<button class="tile" data-master="${m.id}" ${m._lid ? `data-l="${esc(m._lid)}"` : ""} aria-label="${esc(m.display_name)}">
     <img class="cover" src="${m.avatar_url || art(m.id, m.theme || "warm")}" alt="">
     <span class="badge pill ${ad ? "txt" : ""} on-img">${ad ? "Реклама" : smiley(m.rating, 18) + " " + scoreLabel(m.rating)}</span>
     <div class="info on-img">
       <div class="name">${esc(m.display_name)}</div>
       <div class="sub">${esc(m.specialty || "Мастер")}</div>
-      <div class="r2"><span>${m.show_prices && prices.length ? "от " + money(Math.min(...prices)) : ""}</span>${ad ? smiley(m.rating, 18) : ""}</div>
+      <div class="r2"><span>${m._price != null ? (m._from ? "от " : "") + money(m._price) : m.show_prices && prices.length ? "от " + money(Math.min(...prices)) : ""}</span>${ad ? smiley(m.rating, 18) : ""}</div>
     </div></button>`;
 }
 function renderFeed(){
@@ -1287,7 +1308,7 @@ function renderFeed(){
     <div class="col"><div class="colhead">Реклама</div>${ads.map(m => tile(m, true)).join("") || `<div class="ad-empty">Здесь может быть ваша реклама</div>`}</div>
     <div class="col"><div class="colhead">Лучшие</div>${top.map(m => tile(m, false)).join("") || `<div class="ad-empty">Пока пусто</div>`}</div>
   </div>`;
-  feed.querySelectorAll("[data-master]").forEach(t => t.onclick = () => viewMaster(t.dataset.master));
+  feed.querySelectorAll("[data-master]").forEach(t => t.onclick = () => t.dataset.l ? viewListing(t.dataset.l) : viewMaster(t.dataset.master));
 }
 
 /* ---------- Страница мастера (его собственный дизайн) ---------- */
@@ -2564,13 +2585,17 @@ function viewPost(step = "start"){
   else if (step === "subs") h = back("services") + `<h1>${esc(CATS[post.cat])}</h1><div class="ptiles">${Object.entries(node.subs).map(([k, s]) => tile(k, s.name, s.hint)).join("")}</div>`;
   else if (step === "listing") {
     if (!post.title) post.title = post.tags[0] || "";
-    const ph = post.photo || profile?.avatar_url || art(me?.id || "x", profile?.theme || "warm");
+    const ph = post.photo || "";
     h = back("tags") + `<h1>${post.editId ? "Изменить объявление" : "Объявление"}</h1>
       <p class="muted" style="margin:0 0 12px">Так объявление будет выглядеть на главной. Фото — только для него, ваша страница и аватарка не меняются.</p>
-      <div class="lnew"><div class="tile lprev" id="lprev"><img class="cover" src="${esc(ph)}" alt=""><div class="info on-img"><div class="name">${esc(profile?.display_name || "")}</div><div class="sub">${esc(post.title || "Название")}</div></div></div>
-        <div class="lside"><label class="btn sm glassy" style="display:inline-block">Выбрать фото<input type="file" id="lphoto" accept="image/*" hidden></label>
+      <div class="lnew"><label class="tile lprev ${ph ? "" : "empty"}" id="lprev"><img class="cover" src="${esc(ph)}" alt="" ${ph ? "" : "hidden"}><span class="lph" ${ph ? "hidden" : ""}><b>＋</b>Добавить фото</span><input type="file" id="lphoto2" accept="image/*" hidden><div class="info on-img"><div class="name">${esc(profile?.display_name || "")}</div><div class="sub">${esc(post.title || "Название")}</div></div></label>
+        <div class="lside"><label class="btn sm glassy" style="display:inline-block">${ph ? "Заменить фото" : "Выбрать фото"}<input type="file" id="lphoto" accept="image/*" hidden></label>
         <p class="muted" style="font-size:13px">Лучше вертикальное фото вашей работы.</p></div></div>
+      <label>Ещё фото (до 9)</label><div class="lphotos">${(post.photos || []).map((u, k) => `<span><img src="${esc(u)}" alt=""><button data-lrm="${k}" aria-label="Убрать">✕</button></span>`).join("")}${(post.photos || []).length < 9 ? `<label>＋<input type="file" id="lmore" accept="image/*" multiple hidden></label>` : ""}</div>
       <label for="ltitle">Название</label><input id="ltitle" maxlength="60" value="${esc(post.title)}" placeholder="Например: фотограф на свадьбы">
+      <label for="lprice">Цена, ₽</label><div class="row" style="gap:8px;align-items:center"><input id="lprice" type="number" inputmode="numeric" min="0" step="100" value="${post.price ?? ""}" placeholder="Можно не указывать" style="flex:1;margin:0">
+        <label style="display:flex;gap:6px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" id="lfrom" ${post.priceFrom ? "checked" : ""} style="width:auto;margin:0"> от</label></div>
+      <label for="ldesc">Описание</label><textarea id="ldesc" rows="5" maxlength="3000" placeholder="Что вы делаете, сколько лет опыта, какие материалы, где работаете, как с вами связаться">${esc(post.desc || "")}</textarea>
       <div class="ptags" style="margin:12px 0">${post.tags.map(t => `<span class="chip on">${esc(t)}</span>`).join("")}</div>
       <button class="btn" id="lpub">${post.editId ? "Сохранить" : "Опубликовать"}</button>
       <div class="err" id="perr"></div>`;
@@ -2634,17 +2659,27 @@ function viewPost(step = "start"){
   const nx = app.querySelector("#pnext");
   if (nx) nx.onclick = () => viewPost("listing");
   /* последний шаг: фото и название объявления */
-  const lf = app.querySelector("#lphoto");
-  if (lf) lf.onchange = async () => { const f = lf.files[0]; if (!f) return; const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
-    try { post.photo = await upload(f, "listing"); app.querySelector("#lprev img").src = post.photo; er.textContent = ""; } catch(e){ showErr(er, e); } };
+  app.querySelectorAll("#lphoto,#lphoto2").forEach(lf => lf.onchange = async () => { const f = lf.files[0]; if (!f) return; const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
+    try { post.photo = await upload(f, "listing"); const im = app.querySelector("#lprev img"); im.src = post.photo; im.hidden = false; app.querySelector("#lprev .lph").hidden = true; app.querySelector("#lprev").classList.remove("empty"); er.textContent = ""; } catch(e){ showErr(er, e); } });
+  const lpr = app.querySelector("#lprice"); if (lpr) lpr.oninput = () => { post.price = lpr.value === "" ? null : Math.max(0, Math.round(+lpr.value)); };
+  const lfr = app.querySelector("#lfrom"); if (lfr) lfr.onchange = () => { post.priceFrom = lfr.checked; };
+  const lds = app.querySelector("#ldesc"); if (lds) lds.oninput = () => { post.desc = lds.value; };
+  app.querySelectorAll("[data-lrm]").forEach(b => b.onclick = e => { e.preventDefault(); post.photos.splice(+b.dataset.lrm, 1); viewPost("listing"); });
+  const lmo = app.querySelector("#lmore"); if (lmo) lmo.onchange = async () => { const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
+    try { post.photos = post.photos || []; for (const f of [...lmo.files].slice(0, 9 - post.photos.length)) post.photos.push(await upload(f, "listing")); viewPost("listing"); } catch(e){ showErr(er, e); } };
   const lt = app.querySelector("#ltitle"); if (lt) lt.oninput = () => { post.title = lt.value; const n = app.querySelector("#lprev .sub"); if (n) n.textContent = lt.value || "Название"; };
   const pub = app.querySelector("#lpub");
   if (pub) pub.onclick = async () => {
     const er = app.querySelector("#perr"), title = (post.title || "").trim();
     if (!title) { er.textContent = "Напишите название объявления."; return; }
+    if (!post.photo) { er.textContent = "Добавьте фото — без него объявление на главной будет пустым."; return; }
     pub.disabled = true; er.textContent = "Сохраняю…";
-    const row = { title, photo_url: post.photo || null, category: post.cat, sub: post.sub || null, tags: post.tags.slice() };
-    const { error } = post.editId ? await sb.from("listings").update(row).eq("id", post.editId) : await sb.from("listings").insert({ ...row, owner_id: me.id });
+    const base = { title, photo_url: post.photo || null, category: post.cat, sub: post.sub || null, tags: post.tags.slice() };
+    const extra = { description: (post.desc || "").trim() || null, price: post.price ?? null, price_from: !!post.priceFrom, photos: post.photos || [] };
+    const send = row => post.editId ? sb.from("listings").update(row).eq("id", post.editId) : sb.from("listings").insert({ ...row, owner_id: me.id });
+    let { error } = await send({ ...base, ...extra });
+    if (error && /description|price|photos|column/i.test(error.message || "")) {   // в базе ещё нет новых колонок — сохраняем основное
+      ({ error } = await send(base)); if (!error) alert("Объявление сохранено без цены, описания и доп. фото: нужно выполнить шаг SQL в Supabase."); }
     if (error) { pub.disabled = false; return showErr(er, error); }
     if (!profile?.is_master) await sb.from("profiles").update({ is_master: true, category: profile?.category || post.cat, specialty: profile?.specialty || title }).eq("id", me.id);
     await loadProfile(); post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewMyListings();
@@ -2865,6 +2900,30 @@ async function viewPromote(l){
   };
   draw();
 }
+/* страница объявления, как на Авито: фото листаются, цена, описание, разделы, мастер */
+function viewListing(lid){
+  const it = feedItems.find(x => String(x._lid) === String(lid)); if (!it) return viewMasters();
+  feedScroll = window.scrollY;
+  remember("l:" + lid, () => viewListing(lid)); tabs.hidden = false; stopChat(); closeSheet(); app.classList.remove("bleed"); window.scrollTo(0, 0);
+  const P = it._photos.length ? it._photos : [it.avatar_url || art(it.id, it.theme || "warm")];
+  app.innerHTML = `<button class="linkback" id="lvback">← Назад</button>
+    <div class="lvgal">${P.map((u, k) => `<img src="${esc(u)}" alt="" data-k="${k}" draggable="false">`).join("")}</div>
+    ${P.length > 1 ? `<div class="lvn">${P.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>` : ""}
+    <h1 style="margin:12px 0 4px">${esc(it.specialty)}</h1>
+    ${it._price != null ? `<div class="lvp">${it._from ? "от " : ""}${money(it._price)}</div>` : `<div class="muted">Цена по договорённости</div>`}
+    ${it._desc ? `<div class="lvd">${esc(it._desc)}</div>` : ""}
+    ${(it.design?.tags || []).length ? `<div class="ptags" style="margin:10px 0">${it.design.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
+    <button class="card glass lvm" id="lvm"><img src="${esc(it.avatar_url && !it._photos.includes(it.avatar_url) ? it.avatar_url : art(it.id, it.theme || "warm", 120, 120))}" alt=""><span><b>${esc(it.display_name)}</b><span class="muted">${smiley(it.rating, 16)} ${scoreLabel(it.rating)}${it.city ? " · " + esc(it.city) : ""}</span></span><span aria-hidden="true">›</span></button>
+    ${me?.id === it.id ? "" : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvbook" style="flex:1">Записаться</button><button class="btn glassy" id="lvmsg" style="flex:1">Написать</button></div>`}`;
+  app.querySelector("#lvback").onclick = () => goBack(() => viewMasters());
+  app.querySelector("#lvm").onclick = () => viewMaster(it.id);
+  const gal = app.querySelector(".lvgal"), dots = [...app.querySelectorAll(".lvn i")];
+  gal.addEventListener("scroll", () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, n) => d.classList.toggle("on", n === k)); }, { passive: true });
+  gal.querySelectorAll("img").forEach(im => im.onclick = () => workViewer(P.map((u, k) => ({ id: "lp" + k, image_url: u })), +im.dataset.k, it.theme || "warm"));
+  const open = sh => { viewMaster(it.id).then(() => { const b = app.querySelector(`[data-sheet="${sh}"]`) || (sh === "book" ? app.querySelector("#book") : null); if (b) b.click(); }); };
+  const bk = app.querySelector("#lvbook"); if (bk) bk.onclick = () => open("book");
+  const ms = app.querySelector("#lvmsg"); if (ms) ms.onclick = () => open("consult");
+}
 /* «Мои объявления»: у каждого своё фото, название и разделы */
 async function viewMyListings(){
   if (!me) return needLogin();
@@ -2874,7 +2933,7 @@ async function viewMyListings(){
   const bind = () => { app.querySelector("#lback").onclick = () => openMyPage();
     app.querySelector("#lnew").onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewPost("sphere"); }; };
   bind();
-  const { data, error } = await sb.from("listings").select("id, title, photo_url, category, sub, tags, rating, created_at").eq("owner_id", me.id).order("created_at");
+  const { data, error } = await sb.from("listings").select("*").eq("owner_id", me.id).order("created_at");
   const AR = await sb.from("ads").select("id, listing_id, zone, city, radius_km, paid_at, until");
   const adOf = l => (AR.error ? [] : AR.data || []).filter(a => String(a.listing_id) === String(l.id) && new Date(a.until) > new Date()).sort((a, b) => new Date(b.until) - new Date(a.until))[0];
   if (error) { app.innerHTML = head + `<div class="card glass"><b>Объявления пока не включены.</b><p class="muted">Нужно один раз выполнить шаг SQL в Supabase (строчки в чате).</p><div class="err">${esc(error.message)}</div></div>`; return bind(); }
@@ -2889,7 +2948,8 @@ async function viewMyListings(){
       </div></div>`).join("")}</div>` : `<div class="card glass muted">Объявлений пока нет. Нажмите «＋ Новое»: выберите сферу и разделы, поставьте фото — и оно появится на главной.</div>`);
   bind();
   app.querySelectorAll("[data-l]").forEach(c => { const l = data.find(x => String(x.id) === c.dataset.l);
-    const toPost = step => { post = { title: l.title, cat: l.category, sub: l.sub, tags: (l.tags || []).slice(), photo: l.photo_url, editId: l.id }; viewPost(step); };
+    const toPost = step => { post = { title: l.title, cat: l.category, sub: l.sub, tags: (l.tags || []).slice(), photo: l.photo_url, editId: l.id,
+      desc: l.description || "", price: l.price ?? null, priceFrom: !!l.price_from, photos: (l.photos || []).slice() }; viewPost(step); };
     c.querySelector("[data-edit]").onclick = () => toPost("listing");
     c.querySelector("[data-promo]").onclick = () => viewPromote(l);
     c.querySelector("[data-tags]").onclick = () => toPost(SVC_TREE[l.category] ? "tags" : "services");
