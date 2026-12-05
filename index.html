@@ -2916,7 +2916,8 @@ function bestVoice(){
 }
 try { speechSynthesis.onvoiceschanged = () => {}; speechSynthesis.getVoices(); } catch(e){}
 const stopSay = () => { try { clip?.pause(); clip = null; speechSynthesis.cancel(); } catch(e){} };
-const say = t => { try { if (!helperVoice) return; stopSay();
+const VOICE_ON = false;   // озвучка выключена, пока не запишем фразы красивым голосом
+const say = t => { try { if (!VOICE_ON || !helperVoice) return; stopSay();
   const f = VOICE?.[LANG]?.[t];
   if (f) { clip = new Audio("voice/" + f); clip.play().catch(() => {}); return; }
   if (!window.speechSynthesis) return;
@@ -2940,7 +2941,7 @@ function helperTour(){
   const ov = document.createElement("div"); ov.className = "htour";
   ov.innerHTML = `<div class="hring" hidden></div><div class="hpet"><div class="hin">${h.svg(96)}</div></div>
     <div class="hbub"><div class="htx"></div><div class="row" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap">
-      <button class="btn sm glassy" data-v title="Голос">${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Пропустить</button><button class="btn sm" data-n2 hidden></button><button class="btn sm" data-n>Дальше</button></div></div>`;
+      <button class="btn sm glassy" data-v title="Голос" ${VOICE_ON ? "" : "hidden"}>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Пропустить</button><button class="btn sm" data-n2 hidden></button><button class="btn sm" data-n>Дальше</button></div></div>`;
   document.body.appendChild(ov);
   const pet = ov.querySelector(".hpet"), bub = ov.querySelector(".hbub"), ring = ov.querySelector(".hring"), tx = ov.querySelector(".htx");
   let i = 0;
@@ -2999,7 +3000,7 @@ function coachSync(){
   if (!ov) { ov = document.createElement("div"); ov.className = "hcoach";
     ov.innerHTML = `<div class="hring"></div><div class="hpet"><div class="hin">${h.svg(84)}</div></div>
       <div class="hbub"><span class="tag" hidden>Учебное объявление</span><div class="htx"></div><div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end">
-      <button class="btn sm glassy" data-v>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Выйти из обучения</button></div></div>`;
+      <button class="btn sm glassy" data-v ${VOICE_ON ? "" : "hidden"}>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Выйти из обучения</button></div></div>`;
     document.body.appendChild(ov);
     ov.querySelector("[data-x]").onclick = () => coachEnd();
     ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (!helperVoice) stopSay(); }; }
