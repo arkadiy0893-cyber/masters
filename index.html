@@ -1305,9 +1305,12 @@ function renderFeed(){
   const ads = list.filter(isAd);
   if (adsCache) ads.sort((a, b) => a._ad - b._ad); else ads.sort((a,b) => (interests[catOf(b)]||0) - (interests[catOf(a)]||0));
   const top = list.filter(m => !isAd(m)).sort((a,b) => (interests[catOf(b)]||0) !== (interests[catOf(a)]||0) ? (interests[catOf(b)]||0) - (interests[catOf(a)]||0) : (b.rating ?? -99) - (a.rating ?? -99));
+  /* левый столбец — в первую очередь реклама; если её мало или нет, объявления заполняют оба столбца поровну */
+  const L = [], R = [];
+  top.forEach(m => (ads.length + L.length < R.length ? L : R).push(m));
   feed.innerHTML = `<div class="cols">
-    <div class="col"><div class="colhead">Реклама</div>${ads.map(m => tile(m, true)).join("") || `<div class="ad-empty">Здесь может быть ваша реклама</div>`}</div>
-    <div class="col"><div class="colhead">Лучшие</div>${top.map(m => tile(m, false)).join("") || `<div class="ad-empty">Пока пусто</div>`}</div>
+    <div class="col">${ads.length ? `<div class="colhead">Реклама</div>` : ""}${ads.map(m => tile(m, true)).join("")}${L.map(m => tile(m, false)).join("")}</div>
+    <div class="col">${ads.length ? `<div class="colhead">Лучшие</div>` : ""}${R.map(m => tile(m, false)).join("") || `<div class="ad-empty">Пока пусто</div>`}</div>
   </div>`;
   feed.querySelectorAll("[data-master]").forEach(t => t.onclick = () => t.dataset.l ? viewListing(t.dataset.l) : viewMaster(t.dataset.master));
 }
