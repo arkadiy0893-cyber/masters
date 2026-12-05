@@ -162,6 +162,37 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .alim{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .alim input{width:90px;margin:0}
 .ctbox .empty{opacity:.75}
+.htour{position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.35)}
+.htour .hring{position:fixed;border-radius:14px;box-shadow:0 0 0 3px #ffd54a,0 0 0 9999px rgba(0,0,0,.25);transition:all .45s ease;pointer-events:none;animation:hpulse 1.2s ease-in-out infinite}
+@keyframes hpulse{50%{box-shadow:0 0 0 6px #ffd54a,0 0 0 9999px rgba(0,0,0,.25)}}
+.hpet{position:fixed;width:96px;height:96px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));z-index:2}
+.hpet .hin{width:100%;height:100%;transform-origin:50% 100%;animation:hbreath 2.4s ease-in-out infinite}
+.hpet.fly .hin{animation:none}
+@keyframes hbreath{50%{transform:scale(1.03,.97)}}
+.hpet .paw{transform-box:fill-box;transform-origin:30% 90%;animation:hwave 1s ease-in-out infinite}
+@keyframes hwave{50%{transform:rotate(-28deg) translate(2px,-4px)}}
+.hpet .eyes{transform-box:fill-box;transform-origin:center;animation:hblink 4s infinite}
+@keyframes hblink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.hcoach{position:fixed;inset:0;z-index:94;pointer-events:none}
+.hcoach .hring{position:fixed;border-radius:14px;box-shadow:0 0 0 3px #ffd54a;transition:all .45s ease;pointer-events:none;animation:hpulse2 1.2s ease-in-out infinite}
+@keyframes hpulse2{50%{box-shadow:0 0 0 7px #ffd54a}}
+.hcoach .hbub{pointer-events:auto}
+.hcoach .hbub{position:fixed;max-width:460px;margin:0 auto;background:var(--bg,#fff);color:var(--text,#1d1a18);border-radius:18px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:15px;line-height:1.4;transition:top .35s,bottom .35s}
+.hcoach .hbub .tag{display:inline-block;font-size:12px;background:#ffd54a;color:#3a2a00;border-radius:8px;padding:1px 7px;margin-bottom:4px}
+.htour .hbub{position:fixed;max-width:460px;margin:0 auto;background:var(--bg,#fff);color:var(--text,#1d1a18);border-radius:18px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:16px;line-height:1.45}
+.helpbtn{margin-left:auto;margin-right:8px;width:46px;height:46px;border-radius:50%;border:0;padding:3px;background:var(--glass);cursor:pointer;display:grid;place-items:center;animation:hbob 3s ease-in-out infinite}
+@keyframes hbob{50%{transform:translateY(-3px) rotate(-4deg)}}
+.hpick{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.hcard{width:min(100%,460px);background:var(--bg,#fff);color:var(--text,#1d1a18);border-radius:24px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.25);animation:wmup .22s ease;max-height:85vh;overflow-y:auto}
+.hcard h2{margin:0 0 6px}
+.hopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.hopt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px;border-radius:18px;border:1.5px solid var(--glass-border);background:var(--glass);cursor:pointer;color:inherit;font:inherit}
+.hopt:hover{border-color:#f4a259}
+.hhead{display:flex;gap:12px;align-items:flex-end;margin-bottom:8px}
+.hhead svg{flex:none}
+.hsay{position:relative;flex:1;background:var(--glass);border:1px solid var(--glass-border);border-radius:16px 16px 16px 4px;padding:10px 12px;line-height:1.45;font-size:15px}
+.hcard .wi{display:flex;gap:10px;align-items:center;width:100%;padding:12px;border:0;background:none;color:inherit;font:inherit;font-size:16px;text-align:left;border-radius:12px;cursor:pointer}
+.hcard .wi:hover{background:var(--glass)}
 .vbadge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px;font-weight:600;text-shadow:none;vertical-align:middle}
 .lvgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1 * max(16px, env(safe-area-inset-left)));}
 .lvgal::-webkit-scrollbar{display:none}
@@ -1122,6 +1153,7 @@ function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b
    Каждый экран сайта — своя запись в истории браузера, поэтому «назад» возвращает на прошлый экран, а не уводит с сайта. */
 const hist = []; let histIdx = -1, histReplay = false;
 function remember(key, fn, url){
+  coachSoon(key);
   if (histReplay) return;
   const u = url || location.pathname;
   const own = k => k === "site" || k === "m:" + me?.id;   // своя страница и её правка — один шаг истории
@@ -1153,7 +1185,7 @@ function go(tab){
    или открывает «Заказы» и «Профиль». После входа возвращаем туда, где он был. */
 let afterLogin = null;
 function needLogin(why, back){
-  closeSheet(); document.querySelectorAll(".wview,.wmenu,.wmenu-bg,.sv").forEach(e => e.remove());
+  closeSheet(); document.querySelectorAll(".wview,.wmenu,.wmenu-bg,.sv,.hpick,.htour").forEach(e => e.remove());
   afterLogin = back || null;
   viewAuth(why);
 }
@@ -1242,7 +1274,7 @@ async function viewMasters(){
   const chips = [...(hasInt ? [["for","Для вас"]] : []), ["all","Все"], ...cats.map(k => [k, CATS[k]])];
   if (!feedFilter.chip || (feedFilter.chip !== "all" && !cats.includes(feedFilter.chip))) feedFilter.chip = "all";
   app.innerHTML = `
-    <div class="row"><h1>Рядом с вами</h1>${me ? `<button class="btn sm glassy" id="meTop" aria-label="Открыть личный кабинет">${esc((profile?.display_name || "Кабинет").split(" ")[0])}</button>` : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
+    <div class="row"><h1>Рядом с вами</h1>${me && profile?.design?.helper && profile.design.helper !== "off" ? `<button class="helpbtn" id="helpTop" aria-label="Помощник">${HELPERS[profile.design.helper]?.svg(40) || ""}</button>` : ""}${me ? `<button class="btn sm glassy" id="meTop" aria-label="Открыть личный кабинет">${esc((profile?.display_name || "Кабинет").split(" ")[0])}</button>` : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
     <div class="muted">${esc(profile?.city || "Ваш район")}</div>
     <div class="search glass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.55"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" placeholder="Что ищете: массаж, ремонт, репетитор…" value="${esc(feedFilter.q)}"></div>
@@ -1262,6 +1294,8 @@ async function viewMasters(){
   const clr = app.querySelector("#clr"); if (clr) clr.onclick = () => { feedFilter.chip = "all"; viewMasters(); };
   app.querySelector("#q").oninput = e => { feedFilter.q = e.target.value; feedScroll = 0; renderFeed(); };
   renderFeed();
+  const hb = app.querySelector("#helpTop"); if (hb) hb.onclick = () => helperTips();
+  if (me && profile && !profile.design?.helper) setTimeout(helperPick, 600);   // только что зарегистрировался — выбрать помощника
   if (feedScroll) { const y = feedScroll; requestAnimationFrame(() => { window.scrollTo(0, y); setTimeout(() => window.scrollTo(0, y), 120); }); }
 }
 /* ===== Реклама =====
@@ -2616,6 +2650,13 @@ function viewPost(step = "start"){
       <button class="btn" id="lpub">${post.editId ? "Сохранить" : "Опубликовать"}</button>
       <div class="err" id="perr"></div>`;
   }
+  else if (step === "done") h = `<h1>Учебное объявление готово</h1>
+      <p class="muted" style="margin:0 0 12px">Так оно выглядело бы на главной. Его никто не видит, в базу оно не попало и исчезнет, когда вы уйдёте с этой страницы.</p>
+      <div class="lnew"><div class="tile lprev"><img class="cover" src="${esc(post.photo || "")}" alt=""><div class="info on-img"><div class="name">${esc(profile?.display_name || "")}</div><div class="sub">${esc(post.title || "")}</div></div></div>
+        <div class="lside">${post.price != null ? `<p><b>${post.priceFrom ? "от " : ""}${post.price.toLocaleString("ru-RU")} ₽</b></p>` : ""}<div class="ptags">${post.tags.map(t => `<span class="chip on">${esc(t)}</span>`).join("")}</div></div></div>
+      ${post.desc ? `<p style="white-space:pre-wrap">${esc(post.desc)}</p>` : ""}
+      <button class="btn" data-real style="margin-top:12px">Выложить его по-настоящему</button>
+      <button class="btn glassy" data-later style="margin-top:8px;width:100%">Пока не надо</button>`;
   else if (step === "tags") {
     const all = [...new Set([...(leaf?.tags || []), ...post.tags])].sort((a, b) => a.localeCompare(b, "ru"));
     h = back(node?.subs ? "subs" : "services") + `<h1>${esc(node?.subs ? leaf.name : CATS[post.cat])}</h1>
@@ -2634,7 +2675,9 @@ function viewPost(step = "start"){
   }
   app.innerHTML = h;
   app.querySelectorAll("[data-to]").forEach(b => b.onclick = () => viewPost(b.dataset.to));
-  app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewPost(b.dataset.step); });
+  app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null, practice: !!coach?.practice }; viewPost(b.dataset.step); });
+  app.querySelectorAll("[data-real]").forEach(b => b.onclick = () => { post.practice = false; if (coach) coach.practice = false; viewPost("listing"); });
+  app.querySelectorAll("[data-later]").forEach(b => b.onclick = () => { coachEnd(); post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; go("masters"); });
   app.querySelectorAll("[data-page]").forEach(b => b.onclick = () => openMyPage());
   const ti = app.querySelector("#ptitle");
   if (ti) {
@@ -2663,7 +2706,7 @@ function viewPost(step = "start"){
   app.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => {
     const t = b.dataset.tag, i = post.tags.indexOf(t); i < 0 ? post.tags.push(t) : post.tags.splice(i, 1);
     app.querySelectorAll("[data-tag]").forEach(x => { if (x.dataset.tag === t) x.classList.toggle("on", i < 0); });
-    app.querySelector("#pnext").disabled = !post.tags.length;
+    app.querySelector("#pnext").disabled = !post.tags.length; coachSync();
     if (b.closest("#palpha") && app.querySelector(".psec + .ptags:not(#palpha)")) viewPost("tags"); });   // нашли поиском — уходит в «Выбрано»
   const pf = app.querySelector("#pfind");
   if (pf) pf.oninput = () => { const q = normQ(pf.value.trim()), box = app.querySelector("#palpha"), hasPop = !!app.querySelector(".psec + .ptags:not(#palpha)");
@@ -2676,20 +2719,24 @@ function viewPost(step = "start"){
   if (nx) nx.onclick = () => viewPost("listing");
   /* последний шаг: фото и название объявления */
   app.querySelectorAll("#lphoto,#lphoto2").forEach(lf => lf.onchange = async () => { const f = lf.files[0]; if (!f) return; const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
-    try { post.photo = await upload(f, "listing"); const im = app.querySelector("#lprev img"); im.src = post.photo; im.hidden = false; app.querySelector("#lprev .lph").hidden = true; app.querySelector("#lprev").classList.remove("empty"); er.textContent = ""; } catch(e){ showErr(er, e); } });
+    try { post.photo = post.practice ? localPhoto(f) : await upload(f, "listing"); coachSync(); const im = app.querySelector("#lprev img"); im.src = post.photo; im.hidden = false; app.querySelector("#lprev .lph").hidden = true; app.querySelector("#lprev").classList.remove("empty"); er.textContent = ""; } catch(e){ showErr(er, e); } });
   const lpr = app.querySelector("#lprice"); if (lpr) lpr.oninput = () => { post.price = lpr.value === "" ? null : Math.max(0, Math.round(+lpr.value)); };
   const lfr = app.querySelector("#lfrom"); if (lfr) lfr.onchange = () => { post.priceFrom = lfr.checked; };
-  const lds = app.querySelector("#ldesc"); if (lds) lds.oninput = () => { post.desc = lds.value; };
+  const lds = app.querySelector("#ldesc"); if (lds) { lds.oninput = () => { post.desc = lds.value; }; lds.onblur = () => { post._descSeen = true; coachSync(); }; }
   app.querySelectorAll("[data-lrm]").forEach(b => b.onclick = e => { e.preventDefault(); post.photos.splice(+b.dataset.lrm, 1); viewPost("listing"); });
   const lmo = app.querySelector("#lmore"); if (lmo) lmo.onchange = async () => { const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
-    try { post.photos = post.photos || []; for (const f of [...lmo.files].slice(0, 9 - post.photos.length)) post.photos.push(await upload(f, "listing")); viewPost("listing"); } catch(e){ showErr(er, e); } };
+    try { post.photos = post.photos || []; for (const f of [...lmo.files].slice(0, 9 - post.photos.length)) post.photos.push(post.practice ? localPhoto(f) : await upload(f, "listing")); viewPost("listing"); } catch(e){ showErr(er, e); } };
   const lt = app.querySelector("#ltitle"); if (lt) lt.oninput = () => { post.title = lt.value; const n = app.querySelector("#lprev .sub"); if (n) n.textContent = lt.value || "Название"; };
   const pub = app.querySelector("#lpub");
   if (pub) pub.onclick = async () => {
     const er = app.querySelector("#perr"), title = (post.title || "").trim();
     if (!title) { er.textContent = "Напишите название объявления."; return; }
     if (!post.photo) { er.textContent = "Добавьте фото — без него объявление на главной будет пустым."; return; }
+    if (post.practice) { er.textContent = ""; return viewPost("done"); }   // учебное — в базу не отправляем
     pub.disabled = true; er.textContent = "Сохраняю…";
+    try { if (post.photo?.startsWith("blob:")) post.photo = await upload(post._files[post.photo], "listing");   // фото из учебного — загружаем по-настоящему
+      post.photos = await Promise.all((post.photos || []).map(u => u.startsWith("blob:") ? upload(post._files[u], "listing") : u)); }
+    catch(e){ pub.disabled = false; return showErr(er, e); }
     const base = { title, photo_url: post.photo || null, category: post.cat, sub: post.sub || null, tags: post.tags.slice() };
     const extra = { description: (post.desc || "").trim() || null, price: post.price ?? null, price_from: !!post.priceFrom, photos: post.photos || [] };
     const send = row => post.editId ? sb.from("listings").update(row).eq("id", post.editId) : sb.from("listings").insert({ ...row, owner_id: me.id });
@@ -2699,6 +2746,7 @@ function viewPost(step = "start"){
     if (error) { pub.disabled = false; return showErr(er, error); }
     if (!profile?.is_master) await sb.from("profiles").update({ is_master: true, category: profile?.category || post.cat, specialty: profile?.specialty || title }).eq("id", me.id);
     await loadProfile(); post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null }; viewMyListings();
+    if (coach) coachEnd("Ура! Ваше объявление опубликовано — его уже видно на главной.");
   };
 }
 const tagsOf = m => (m?.design?.tags) || [];
@@ -2736,6 +2784,192 @@ const verifiedCache = {};
 async function markVerified(id){
   if (!(id in verifiedCache)) { const { data, error } = await sb.from("profiles").select("verified").eq("id", id); verifiedCache[id] = !error && !!data?.[0]?.verified; }
   if (verifiedCache[id]) document.querySelectorAll(`[data-vf="${id}"]`).forEach(e => e.hidden = false);
+}
+/* ===== Виртуальный помощник: мультяшные кошечка или собачка, подсказывают новичку ===== */
+/* лапка, которой помощник показывает на нужное место (машет) */
+const PAW = c => `<g class="paw"><path d="M92 104 q8-22 20-26" stroke="${c}" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="112" cy="77" r="8" fill="${c}"/><circle cx="109" cy="70" r="2.6" fill="#fde7d4"/><circle cx="115" cy="70" r="2.6" fill="#fde7d4"/><circle cx="118" cy="76" r="2.6" fill="#fde7d4"/></g>`;
+/* прыжок по дуге с места на место: подскок, полёт, приземление с «пружинкой» */
+function petJump(pet, x, y, flip){
+  const r = pet.getBoundingClientRect(), had = pet.style.left !== "";
+  const x0 = had ? r.left : x, y0 = had ? r.top : -130;
+  Object.assign(pet.style, { left: x + "px", top: y + "px" });
+  const inner = pet.querySelector(".hin"), sx = flip ? -1 : 1, dx = x0 - x, dy = y0 - y;
+  if (inner) inner.style.transform = `scaleX(${sx})`;
+  if (!pet.animate || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) return;
+  const lift = Math.min(160, 50 + Math.hypot(dx, dy) * 0.35);
+  pet.classList.add("fly");
+  const a = pet.animate([
+    { transform: `translate(${dx}px,${dy}px) scale(1.06,.88)` },
+    { transform: `translate(${dx * 0.75}px,${dy * 0.75 - lift * 0.75}px) rotate(${-10 * sx}deg) scale(.94,1.08)`, offset: .25 },
+    { transform: `translate(${dx * 0.5}px,${dy * 0.5 - lift}px) rotate(${-14 * sx}deg)`, offset: .5 },
+    { transform: `translate(${dx * 0.2}px,${dy * 0.2 - lift * 0.55}px) rotate(${6 * sx}deg)`, offset: .78 },
+    { transform: "translate(0,0) scale(1.12,.84)", offset: .9 },
+    { transform: "translate(0,0) scale(1,1)" }
+  ], { duration: 700, easing: "ease-in-out" });
+  a.onfinish = () => pet.classList.remove("fly");
+}
+const HELPERS = {
+  cat: { name: "Мурка", who: "кошечка", svg: (z = 120) => `<svg width="${z}" height="${z}" viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="64" r="44" fill="#f4a259"/><path d="M22 44 L26 8 L50 30Z M98 44 L94 8 L70 30Z" fill="#f4a259"/><path d="M28 36 L30 16 L44 30Z M92 36 L90 16 L76 30Z" fill="#f7c9a6"/>
+    <path d="M40 40 q6-8 12 0 M68 40 q6-8 12 0" stroke="#c8742c" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g class="eyes"><ellipse cx="44" cy="62" rx="7" ry="9" fill="#2b2420"/><ellipse cx="76" cy="62" rx="7" ry="9" fill="#2b2420"/><circle cx="46" cy="59" r="2.5" fill="#fff"/><circle cx="78" cy="59" r="2.5" fill="#fff"/></g>
+    <ellipse cx="60" cy="86" rx="20" ry="13" fill="#fde7d4"/><path d="M55 78 h10 l-5 6z" fill="#e86f6f"/><path d="M60 84 q-5 7-10 3 M60 84 q5 7 10 3" stroke="#2b2420" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M18 78 h20 M18 86 h20 M82 78 h20 M82 86 h20" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/><circle cx="34" cy="76" r="5" fill="#f28b82" opacity=".5"/><circle cx="86" cy="76" r="5" fill="#f28b82" opacity=".5"/>${PAW("#f4a259")}</svg>` },
+  dog: { name: "Бобик", who: "собачка", svg: (z = 120) => `<svg width="${z}" height="${z}" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="60" cy="64" rx="40" ry="42" fill="#c99a6b"/><path d="M24 34 q-18 22 -6 50 q10 4 16-6 q-2-26 6-40z M96 34 q18 22 6 50 q-10 4 -16-6 q2-26 -6-40z" fill="#7a5233"/>
+    <ellipse cx="72" cy="46" rx="14" ry="11" fill="#f1dcc3"/>
+    <g class="eyes"><ellipse cx="46" cy="58" rx="6.5" ry="8" fill="#2b2420"/><ellipse cx="74" cy="58" rx="6.5" ry="8" fill="#2b2420"/><circle cx="48" cy="55" r="2.3" fill="#fff"/><circle cx="76" cy="55" r="2.3" fill="#fff"/></g>
+    <ellipse cx="60" cy="84" rx="22" ry="16" fill="#f1dcc3"/><ellipse cx="60" cy="76" rx="9" ry="6.5" fill="#2b2420"/>
+    <path d="M60 82 v6 q-6 6-12 2 M60 88 q6 6 12 2" stroke="#2b2420" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M55 93 q5 10 10 0z" fill="#e86f6f"/>${PAW("#c99a6b")}</svg>` }
+};
+const helperSave = async v => { profile.design = { ...(profile.design || {}), helper: v }; await sb.from("profiles").update({ design: profile.design }).eq("id", me.id); };
+function helperPick(){
+  if (document.querySelector(".hpick")) return;
+  const ov = document.createElement("div"); ov.className = "hpick";
+  ov.innerHTML = `<div class="hcard"><h2>Выберите помощника</h2><p class="muted">Он подскажет, как здесь всё устроено: как найти мастера, разместить объявление и оформить свою страницу.</p>
+    <div class="hopts">${Object.entries(HELPERS).map(([k, h]) => `<button class="hopt" data-h="${k}">${h.svg(110)}<b>${h.name}</b><span class="muted">${h.who}</span></button>`).join("")}</div>
+    <button class="btn glassy" data-h="off" style="width:100%">Без помощника</button></div>`;
+  document.body.appendChild(ov);
+  ov.querySelectorAll("[data-h]").forEach(b => b.onclick = async () => { const v = b.dataset.h; ov.remove(); await helperSave(v);
+    if (v !== "off") { await viewMasters(); setTimeout(() => helperTour(), 500); } });
+}
+const HELP_TIPS = [
+  ["find", "Как найти мастера", "На главной — объявления мастеров. Вверху поиск: напишите, что нужно, например «маникюр». Нажмите на объявление — откроются фото, цена и кнопки «Записаться» и «Написать».", ["Показать главную", () => go("masters")]],
+  ["post", "Как разместить объявление", "Нажмите «＋» внизу → «Разместить объявление». Выберите сферу и разделы, добавьте фото, название, цену и описание — и «Опубликовать». Объявление сразу появится на главной.", ["Разместить объявление", () => go("mine")]],
+  ["site", "Как оформить свою страницу", "Откройте «Профиль» — это ваша страница. Нажмите «Настроить»: удерживайте палец на странице, чтобы поменять фон, добавить окно, текст или кнопку. Кнопки и окна двигаются пальцем.", ["Открыть мою страницу", () => openMyPage()]],
+  ["talk", "Как связаться с мастером", "На странице мастера или объявления нажмите «Написать». В переписке можно отправить текст, фото и голосовое. Телефон и адрес мастера видны после входа.", null],
+  ["rate", "Что значат смайлики", "Это рейтинг мастера по отзывам: Начинающий, Проверенный, Хороший, Рекомендуем, Отлично, Лучший выбор.", null]
+];
+/* экскурсия: помощник прыгает по экрану, показывает на нужное место и рассказывает (текстом и голосом) */
+let helperVoice = true; try { helperVoice = localStorage.getItem("mr_hvoice") !== "0"; } catch(e){}
+const say = t => { try { if (!helperVoice || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/«|»/g, "")); u.lang = "ru-RU"; u.rate = 1.02; u.pitch = 1.25; speechSynthesis.speak(u); } catch(e){} };
+function helperTour(){
+  const h = HELPERS[profile?.design?.helper]; if (!h) return;
+  document.querySelectorAll(".htour,.hpick").forEach(e => e.remove());
+  window.scrollTo(0, 0);
+  const steps = [
+    { t: `Привет! Я ${h.name}. Покажу, где что находится.` },
+    { sel: "nav.tabs [data-tab='mine']", t: "Это плюсик. Нажмите на него, чтобы выложить своё объявление: услугу или товар." },
+    { sel: "#feed .tile .badge", t: "А это смайлик доверия. Чем зеленее смайлик, тем больше можно доверять мастеру и его объявлению." },
+    { sel: "#feed .tile", t: "Нажмите на объявление — увидите фото, цену, описание и кнопки «Записаться» и «Написать»." },
+    { sel: "#q", t: "Здесь поиск. Напишите, что нужно, например «маникюр» или «ремонт»." },
+    { sel: "nav.tabs [data-tab='profile']", t: "Здесь ваша страница. Её можно оформить как свой сайт: фон, окна, кнопки." },
+    { sel: "#helpTop", t: "Если что-то непонятно — нажмите на меня, я подскажу." },
+    { sel: "nav.tabs [data-tab='mine']", t: "А теперь давайте выложим объявление! Можно сразу настоящее, а можно сначала учебное: его никто не увидит, и оно потом исчезнет. Я подскажу каждый шаг.",
+      act: ["Настоящее", () => coachStart(false)], act2: ["Учебное", () => coachStart(true)], skip: "Потом" }
+  ].filter(x => !x.sel || document.querySelector(x.sel));
+  const ov = document.createElement("div"); ov.className = "htour";
+  ov.innerHTML = `<div class="hring" hidden></div><div class="hpet"><div class="hin">${h.svg(96)}</div></div>
+    <div class="hbub"><div class="htx"></div><div class="row" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn sm glassy" data-v title="Голос">${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Пропустить</button><button class="btn sm" data-n2 hidden></button><button class="btn sm" data-n>Дальше</button></div></div>`;
+  document.body.appendChild(ov);
+  const pet = ov.querySelector(".hpet"), bub = ov.querySelector(".hbub"), ring = ov.querySelector(".hring"), tx = ov.querySelector(".htx");
+  let i = 0;
+  const end = () => { try { speechSynthesis.cancel(); } catch(e){} ov.remove(); };
+  const show = () => { const st = steps[i]; if (!st) return end();
+    tx.textContent = st.t; ov.querySelector("[data-n]").textContent = st.act ? st.act[0] : i === steps.length - 1 ? "Понятно" : "Дальше";
+    ov.querySelector("[data-x]").textContent = st.skip || "Пропустить"; say(st.t);
+    const n2 = ov.querySelector("[data-n2]"); n2.hidden = !st.act2; if (st.act2) n2.textContent = st.act2[0];
+    const W = innerWidth, H = innerHeight, P = 96;
+    let px = W / 2 - P / 2, py = H * 0.34, flip = false;
+    if (st.sel) { const el = document.querySelector(st.sel); el.scrollIntoView({ block: "center", behavior: "instant" }); const r = el.getBoundingClientRect();
+      ring.hidden = false; Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+      flip = r.left + r.width / 2 > W / 2;   // показывает лапой в сторону цели
+      px = Math.max(4, Math.min(W - P - 4, flip ? r.left - P + 6 : r.right - 6));
+      py = r.top > H * 0.5 ? r.top - P - 8 : r.bottom + 8; py = Math.max(8, Math.min(H - P - 8, py)); }
+    else ring.hidden = true;
+    petJump(pet, px, py, flip);
+    const bh = 150, below = py + P + bh + 10 < H;
+    Object.assign(bub.style, { left: "12px", right: "12px", top: below ? py + P + 6 + "px" : "", bottom: below ? "" : H - py + 6 + "px" }); };
+  ov.querySelector("[data-n]").onclick = () => { const st = steps[i]; if (st?.act) { end(); return st.act[1](); } i++; show(); };
+  ov.querySelector("[data-n2]").onclick = () => { const st = steps[i]; end(); st.act2[1](); };
+  ov.querySelector("[data-x]").onclick = end;
+  ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (helperVoice) say(steps[i].t); else try { speechSynthesis.cancel(); } catch(x){} };
+  show();
+}
+/* ===== Обучение «первое объявление»: помощник ведёт по шагам, человек нажимает сам ===== */
+let coach = null, coachT = 0;
+const localPhoto = f => { const u = URL.createObjectURL(f); (post._files ||= {})[u] = f; return u; };
+function coachStart(practice){
+  coach = { practice };
+  post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null, practice };
+  go("masters");
+}
+function coachSoon(key){ if (!coach) return; coach.key = key; clearTimeout(coachT); coachT = setTimeout(coachSync, 220); }
+function coachPlan(){
+  const k = coach.key || "", pr = coach.practice;
+  if (k === "tab:masters") return ["nav.tabs [data-tab='mine']", pr ? "Начнём учебное объявление! Нажмите на плюсик внизу." : "Начнём! Нажмите на плюсик внизу."];
+  if (k === "tab:mine") return ["[data-step='sphere']", "Нажмите «Разместить объявление»."];
+  if (k === "post:sphere") return ["[data-pick='services']", "Выберите «Услуги», если вы мастер, салон или сервис."];
+  if (k === "post:goods") return [".linkback", "Товары скоро появятся. Вернитесь назад и выберите «Услуги»."];
+  if (k === "post:services") return ["#ptitle", "Напишите, чем вы занимаетесь, например «маникюр», и выберите из списка. Или нажмите на сферу ниже."];
+  if (k === "post:subs") return [".ptiles [data-pick]", "Выберите раздел, который подходит вам лучше всего."];
+  if (k === "post:tags") return post.tags.length ? ["#pnext", "Отлично! Можно отметить ещё, а потом нажмите «Далее»."] : ["[data-tag]:not([hidden])", "Отметьте всё, чем занимаетесь. Можно несколько."];
+  if (k === "post:listing") return !post.photo ? ["#lprev", "Нажмите сюда и выберите фото своей работы. Лучше вертикальное."]
+    : !post._descSeen ? ["#ldesc", "Красиво! Проверьте название, укажите цену и напишите пару слов о себе: опыт, где работаете."]
+    : ["#lpub", pr ? "Всё готово! Нажмите «Опубликовать». Не бойтесь — это учебное, его никто не увидит." : "Всё готово! Нажмите «Опубликовать»."];
+  if (k === "post:done") return ["[data-real]", "Ура, получилось! Вот так выглядит ваше объявление. Выложим его по-настоящему?"];
+  return null;
+}
+function coachSync(){
+  if (!coach) return;
+  const h = HELPERS[profile?.design?.helper] || HELPERS.cat;
+  const plan = coachPlan(), el = plan && document.querySelector(plan[0]);
+  let ov = document.querySelector(".hcoach");
+  if (!el) { if (ov) ov.hidden = true; return; }
+  if (!ov) { ov = document.createElement("div"); ov.className = "hcoach";
+    ov.innerHTML = `<div class="hring"></div><div class="hpet"><div class="hin">${h.svg(84)}</div></div>
+      <div class="hbub"><span class="tag" hidden>Учебное объявление</span><div class="htx"></div><div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end">
+      <button class="btn sm glassy" data-v>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Выйти из обучения</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector("[data-x]").onclick = () => coachEnd();
+    ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (!helperVoice) try { speechSynthesis.cancel(); } catch(x){} }; }
+  ov.hidden = false;
+  ov.querySelector(".tag").hidden = !coach.practice;
+  const tx = ov.querySelector(".htx"); if (tx.textContent !== plan[1]) { tx.textContent = plan[1]; say(plan[1]); }
+  const r0 = el.getBoundingClientRect(); if (r0.top < 60 || r0.bottom > innerHeight - 80) el.scrollIntoView({ block: "center", behavior: "instant" });
+  const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight, P = 84, ring = ov.querySelector(".hring"), bub = ov.querySelector(".hbub");
+  Object.assign(ring.style, { left: r.left - 5 + "px", top: r.top - 5 + "px", width: r.width + 10 + "px", height: r.height + 10 + "px" });
+  const flip = r.left + r.width / 2 > W / 2;
+  const px = Math.max(4, Math.min(W - P - 4, flip ? r.left - P + 8 : r.right - 8));
+  let py = r.top > H * 0.5 ? r.top - P - 4 : r.bottom + 4; py = Math.max(8, Math.min(H - P - 8, py));
+  petJump(ov.querySelector(".hpet"), px, py, flip);
+  const low = r.top > H * 0.45;   // пузырь — на другой половине экрана, чтобы не закрывать то, куда нажимать
+  Object.assign(bub.style, { left: "12px", right: "12px", top: low ? "calc(12px + env(safe-area-inset-top))" : "", bottom: low ? "" : "calc(84px + env(safe-area-inset-bottom))" });
+}
+function coachEnd(msg){
+  coach = null; clearTimeout(coachT);
+  const ov = document.querySelector(".hcoach"); if (!ov) return;
+  if (!msg) { try { speechSynthesis.cancel(); } catch(e){} return ov.remove(); }
+  ov.querySelector(".hring").hidden = true; ov.querySelector(".tag").hidden = true;
+  ov.querySelector(".htx").textContent = msg; say(msg);
+  const pet = ov.querySelector(".hpet"); petJump(pet, innerWidth / 2 - 42, innerHeight * 0.4, false);
+  Object.assign(ov.querySelector(".hbub").style, { top: innerHeight * 0.4 + 92 + "px", bottom: "" });
+  const x = ov.querySelector("[data-x]"); x.textContent = "Спасибо!"; x.onclick = () => ov.remove();
+  setTimeout(() => ov.remove(), 9000);
+}
+function helperTips(first){
+  const h = HELPERS[profile?.design?.helper]; if (!h) return helperPick();
+  document.querySelectorAll(".hpick").forEach(e => e.remove());
+  const ov = document.createElement("div"); ov.className = "hpick";
+  const list = () => `<div class="hcard"><div class="hhead">${h.svg(72)}<div class="hsay">${first ? `Привет! Я ${h.name}. Буду подсказывать. С чего начнём?` : `Чем помочь?`}</div></div>
+    <button class="wi" data-tour><i>▶</i>Показать, где что на сайте</button>
+    ${HELP_TIPS.map(([k, t]) => `<button class="wi" data-t="${k}"><i>›</i>${t}</button>`).join("")}
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm glassy" data-x="swap">Сменить помощника</button><button class="btn sm glassy" data-x="off">Спрятать</button><button class="btn sm" data-x="close">Закрыть</button></div></div>`;
+  const draw = html => { ov.innerHTML = html; bind(); };
+  const bind = () => {
+    const tb = ov.querySelector("[data-tour]"); if (tb) tb.onclick = async () => { ov.remove(); if (!document.getElementById("feed")) await viewMasters(); setTimeout(helperTour, 300); };
+    ov.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { const [, t, txt, act] = HELP_TIPS.find(x => x[0] === b.dataset.t);
+      draw(`<div class="hcard"><div class="hhead">${h.svg(72)}<div class="hsay"><b>${t}</b><br>${txt}</div></div>
+        <div class="row" style="gap:8px;margin-top:10px">${act ? `<button class="btn sm" data-go>${act[0]}</button>` : ""}<button class="btn sm glassy" data-back>← Другие вопросы</button></div></div>`);
+      const g = ov.querySelector("[data-go]"); if (g) g.onclick = () => { ov.remove(); act[1](); };
+      ov.querySelector("[data-back]").onclick = () => { first = false; draw(list()); }; });
+    ov.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { const x = b.dataset.x; ov.remove();
+      if (x === "swap") helperPick();
+      if (x === "off") { await helperSave("off"); if (document.getElementById("feed")) viewMasters(); } });
+  };
+  ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov); draw(list());
 }
 /* контакты мастера: отдельная таблица, читать могут только вошедшие */
 async function loadContacts(id){
