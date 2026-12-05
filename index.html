@@ -161,6 +161,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .arow .amain{flex:1;min-width:0}
 .alim{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .alim input{width:90px;margin:0}
+.ctbox .empty{opacity:.75}
 .lvgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1 * max(16px, env(safe-area-inset-left)));}
 .lvgal::-webkit-scrollbar{display:none}
 .lvgal img{flex:0 0 100%;width:100%;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:center;cursor:zoom-in}
@@ -1430,9 +1431,9 @@ async function viewMaster(id){
     else if (sl.type === "text") inner = `<h2 class="st">${esc(sl.title || "")}</h2><div class="txt">${esc(sl.body || "")}</div>
       ${!mine ? `<button class="main" data-sheet="book">Записаться</button>` : ""}`;
     else if (sl.type === "contacts") inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>
-      ${sl.phone ? `<div class="svc"><span>☎</span><div><div class="t" style="user-select:text">${esc(sl.phone)}</div><div class="m"><a href="tel:${esc(sl.phone.replace(/[^\d+]/g, ""))}">Позвонить</a></div></div></div>` : ""}
-      <div class="svc">${IC.pin}<div><div class="t">${esc(sl.address || m.city || "Адрес не указан")}</div>${sl.address ? "" : `<div class="m">Точный адрес мастер пришлёт после записи</div>`}</div></div>
-      ${sl.hours ? `<div class="svc"><span>🕑</span><div><div class="t">Часы работы</div><div class="m" style="white-space:pre-line">${esc(sl.hours)}</div></div></div>` : ""}
+      ${me ? `<div class="ctbox" data-ct="${esc(m.id)}"><div class="empty">Загружаю контакты…</div></div>`
+        : `<div class="svc">${IC.pin}<div><div class="t">${esc(m.city || "Город не указан")}</div><div class="m">Телефон, адрес и часы работы видны после входа — так мы защищаем мастеров и клиентов от мошенников.</div></div></div>
+          <button class="main" data-login>Войти и посмотреть контакты</button>`}
       ${!mine ? `<button class="mb" data-sheet="consult">${IC.chat} Написать</button>` : ""}`;
     else if (sl.type === "links") { const L = (sl.items || []).filter(x => httpsOnly(x.url));
       inner = `<h2 class="st">${esc(pageTitle(sl))}</h2>${L.length ? L.map(x => `<a class="mb plink" href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener">${esc(x.label || x.url)} ↗</a>`).join("") : `<div class="empty">Ссылок пока нет</div>`}`; }
@@ -1491,6 +1492,15 @@ async function viewMaster(id){
     const sl = slides.find(x => x.id === g); if (!sl) return;
     if (sl.sub) return openSub(sl);
     const vi = vis.indexOf(sl); if (vi >= 0) { navStack.push(curIdx()); goIdx(vi); } });
+  /* контакты — только для вошедших; хранятся отдельно, гостям база их не отдаёт */
+  app.querySelectorAll("[data-login]").forEach(b => b.onclick = () => needLogin("Войдите, чтобы увидеть телефон и адрес мастера", { master: m.id }));
+  const ctb = [...app.querySelectorAll(".ctbox")];
+  if (ctb.length) loadContacts(m.id).then(c => { const legacy = slides.find(x => x.type === "contacts") || {};
+    const ph = c?.phone || legacy.phone, ad = c?.address || legacy.address, hr = c?.hours || legacy.hours;
+    const html = (ph ? `<div class="svc"><span>☎</span><div><div class="t" style="user-select:text">${esc(ph)}</div><div class="m"><a href="tel:${esc(ph.replace(/[^\d+]/g, ""))}">Позвонить</a></div></div></div>` : "")
+      + `<div class="svc">${IC.pin}<div><div class="t" style="user-select:text">${esc(ad || m.city || "Адрес не указан")}</div>${ad ? "" : `<div class="m">Точный адрес мастер пришлёт после записи</div>`}</div></div>`
+      + (hr ? `<div class="svc"><span>🕑</span><div><div class="t">Часы работы</div><div class="m" style="white-space:pre-line">${esc(hr)}</div></div></div>` : "");
+    ctb.forEach(b => b.innerHTML = html); });
   if (mine && siteEdit && !basic) siteEditor();
   /* ===== «Мой сайт»: удержать палец на странице — меню страницы; на кнопке — меню кнопки; в правке страницы кнопки двигаются пальцем ===== */
   function siteEditor(){
@@ -2715,6 +2725,18 @@ function hl(t, q){ const n = normQ(t); let i = -1;
   else { const ws = /[\s\-–(]+/g; let m; while ((m = ws.exec(n))) { if (n.startsWith(q, m.index + m[0].length)) { i = m.index + m[0].length; break; } } }
   if (i < 0) i = n.indexOf(q);
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<u>" + esc(t.slice(i, i + q.length)) + "</u>" + esc(t.slice(i + q.length)); }
+/* контакты мастера: отдельная таблица, читать могут только вошедшие */
+async function loadContacts(id){
+  const { data, error } = await sb.from("contacts").select("phone, address, hours").eq("owner_id", id);
+  return error ? null : (data || [])[0] || null;
+}
+async function saveContacts(c){
+  const row = { phone: c.phone || null, address: c.address || null, hours: c.hours || null };
+  const { data, error } = await sb.from("contacts").select("owner_id").eq("owner_id", me.id);
+  if (error) return error;
+  const r = (data || []).length ? await sb.from("contacts").update(row).eq("owner_id", me.id) : await sb.from("contacts").insert({ owner_id: me.id, ...row });
+  return r.error;
+}
 /* «Мой сайт»: конструктор страниц мастера — добавить, переименовать, переставить, заполнить, удалить */
 const PAGE_KINDS = ["prices", "about", "works", "contacts", "reviews", "video", "links", "promo", "certs", "text"];
 async function viewPages(){
@@ -2725,6 +2747,8 @@ async function viewPages(){
   if (slides[0]?.type !== "main") slides = [{ type: "main" }, ...slides.filter(x => x.type !== "main")];
   const newId = () => "p" + Math.random().toString(36).slice(2, 8);
   slides.forEach(x => { if (!x.id) x.id = newId(); });
+  const ctSl = slides.find(x => x.type === "contacts");
+  if (ctSl) { const c = await loadContacts(me.id); if (c) Object.assign(ctSl, { phone: c.phone || ctSl.phone, address: c.address || ctSl.address, hours: c.hours || ctSl.hours }); }
   /* кнопки на странице: ведут на другую страницу, на скрытую, «назад» или на сайт */
   const btnEd = (sl, i) => `<div class="pgb"><div class="sub2" style="margin-top:10px">Кнопки на этой странице</div>
     ${(sl.buttons || []).map((b, k) => { const isUrl = /^https:/.test(b.go || "") || b.go === "url";
@@ -2785,6 +2809,11 @@ async function viewPages(){
       if (badUrl) { er.textContent = "У кнопки со ссылкой адрес должен начинаться с https://"; return; }
       slides = [...slides.filter(x => !x.sub), ...slides.filter(x => x.sub)];   // скрытые — в конец, листаются только обычные
       er.textContent = "Сохраняю…";
+      /* телефон, адрес и часы — не в общедоступные страницы, а в закрытую таблицу контактов */
+      const cs = slides.find(x => x.type === "contacts");
+      if (cs && (cs.phone || cs.address || cs.hours)) { const ce = await saveContacts(cs);
+        if (!ce) { delete cs.phone; delete cs.address; delete cs.hours; }
+        else { er.textContent = "Контакты пока не сохранены: нужно выполнить шаг SQL в Supabase."; } }
       const { error } = await sb.from("profiles").update({ slides }).eq("id", me.id);
       if (error) return showErr(er, error);
       profile.slides = slides; const c = mastersCache.find(x => x.id === me.id); if (c) c.slides = slides; openMyPage(); };
