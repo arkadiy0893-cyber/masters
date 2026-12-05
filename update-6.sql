@@ -16,7 +16,7 @@ create policy "orders create by master" on public.orders for insert to authentic
 -- Итог визита: пришёл / опоздал / не пришёл — влияет только на пунктуальность клиента.
 alter table public.orders add column if not exists outcome text;
 alter table public.orders drop constraint if exists orders_outcome_check;
-alter table public.orders add constraint orders_outcome_check check (outcome is null or outcome in ('came', 'late', 'noshow'));
+alter table public.orders add constraint orders_outcome_check check (outcome is null or outcome in ('came', 'late', 'noshow', 'latecancel'));
 
 -- Кому мастер разрешил записываться без согласования.
 create table if not exists public.trusted_clients (
@@ -46,9 +46,18 @@ drop trigger if exists guard_self_booking on public.orders;
 create trigger guard_self_booking before insert on public.orders for each row execute function public.guard_self_booking();
 
 -- Клиент не может сам поставить себе «пришёл»: итог визита меняет только мастер.
+-- Отмена клиентом: раньше срока мастера (часов до визита, design.hours.cancelH, по умолчанию 3) — без последствий,
+-- позже — «поздняя отмена» (влияет только на пунктуальность; мастер может простить, сняв отметку).
 create or replace function public.guard_outcome() returns trigger language plpgsql security definer set search_path = public as $$
+declare h numeric;
 begin
-  if new.outcome is distinct from old.outcome and auth.uid() <> old.master_id then new.outcome := old.outcome; end if;
+  if auth.uid() is distinct from old.master_id then
+    new.outcome := old.outcome;
+    if new.status = 'cancelled' and old.status <> 'cancelled' and auth.uid() = old.client_id and old.scheduled_at is not null then
+      select coalesce(nullif(design->'hours'->>'cancelH', '')::numeric, 3) into h from public.profiles where id = old.master_id;
+      new.outcome := case when now() > old.scheduled_at - make_interval(mins => (coalesce(h, 3) * 60)::int) then 'latecancel' else null end;
+    end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists guard_outcome on public.orders;
@@ -64,12 +73,14 @@ $$;
 revoke all on function public.busy_slots(uuid, timestamptz, timestamptz) from public;
 grant execute on function public.busy_slots(uuid, timestamptz, timestamptz) to authenticated;
 
--- Надёжность клиента: визиты, опоздания, неявки (по всем мастерам; только числа).
+-- Надёжность клиента: визиты, опоздания, неявки, поздние отмены (по всем мастерам; только числа).
+drop function if exists public.client_stats(uuid);
 create or replace function public.client_stats(c uuid)
-returns table(visits int, late int, noshow int) language sql stable security definer set search_path = public as $$
+returns table(visits int, late int, noshow int, latecancel int) language sql stable security definer set search_path = public as $$
   select count(*) filter (where outcome in ('came', 'late'))::int,
          count(*) filter (where outcome = 'late')::int,
-         count(*) filter (where outcome = 'noshow')::int
+         count(*) filter (where outcome = 'noshow')::int,
+         count(*) filter (where outcome = 'latecancel')::int
     from public.orders where client_id = c;
 $$;
 revoke all on function public.client_stats(uuid) from public;
