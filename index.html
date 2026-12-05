@@ -2903,7 +2903,25 @@ const HELP_TIPS = [
 ];
 /* экскурсия: помощник прыгает по экрану, показывает на нужное место и рассказывает (текстом и голосом) */
 let helperVoice = true; try { helperVoice = localStorage.getItem("mr_hvoice") !== "0"; } catch(e){}
-const say = t => { try { if (!helperVoice || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(tr(t).replace(/«|»|"/g, "")); u.lang = { ru: "ru-RU", en: "en-US", es: "es-ES" }[LANG]; u.rate = 1.02; u.pitch = 1.25; speechSynthesis.speak(u); } catch(e){} };
+/* голос: сначала готовые записи красивым голосом (папка voice/), если их нет — лучший голос, какой есть в телефоне */
+let VOICE = null, clip = null;
+try { fetch("voice/manifest.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { VOICE = j; }).catch(() => {}); } catch(e){}
+function bestVoice(){
+  if (!window.speechSynthesis) return null;
+  const want = { ru: "ru", en: "en", es: "es" }[LANG];
+  const vs = speechSynthesis.getVoices().filter(v => v.lang.replace("_", "-").toLowerCase().startsWith(want));
+  const score = v => (/natural|neural|online/i.test(v.name) ? 8 : 0) + (/enhanced|premium|улучш/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 4 : 0)
+    + (/milena|katya|svetlana|dariya|samantha|ava|allison|monica|paulina|elvira|sabina/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  return vs.sort((a, b) => score(b) - score(a))[0] || null;
+}
+try { speechSynthesis.onvoiceschanged = () => {}; speechSynthesis.getVoices(); } catch(e){}
+const stopSay = () => { try { clip?.pause(); clip = null; speechSynthesis.cancel(); } catch(e){} };
+const say = t => { try { if (!helperVoice) return; stopSay();
+  const f = VOICE?.[LANG]?.[t];
+  if (f) { clip = new Audio("voice/" + f); clip.play().catch(() => {}); return; }
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(tr(t).replace(/«|»|"/g, "")); u.lang = { ru: "ru-RU", en: "en-US", es: "es-ES" }[LANG];
+  const v = bestVoice(); if (v) u.voice = v; u.rate = 1; u.pitch = 1.05; speechSynthesis.speak(u); } catch(e){} };
 function helperTour(){
   const h = HELPERS[profile?.design?.helper]; if (!h) return;
   document.querySelectorAll(".htour,.hpick").forEach(e => e.remove());
@@ -2926,7 +2944,7 @@ function helperTour(){
   document.body.appendChild(ov);
   const pet = ov.querySelector(".hpet"), bub = ov.querySelector(".hbub"), ring = ov.querySelector(".hring"), tx = ov.querySelector(".htx");
   let i = 0;
-  const end = () => { try { speechSynthesis.cancel(); } catch(e){} ov.remove(); };
+  const end = () => { stopSay(); ov.remove(); };
   const show = () => { const st = steps[i]; if (!st) return end();
     tx.textContent = st.t; ov.querySelector("[data-n]").textContent = st.act ? st.act[0] : i === steps.length - 1 ? "Понятно" : "Дальше";
     ov.querySelector("[data-x]").textContent = st.skip || "Пропустить"; say(st.t);
@@ -2945,7 +2963,7 @@ function helperTour(){
   ov.querySelector("[data-n]").onclick = () => { const st = steps[i]; if (st?.act) { end(); return st.act[1](); } i++; show(); };
   ov.querySelector("[data-n2]").onclick = () => { const st = steps[i]; end(); st.act2[1](); };
   ov.querySelector("[data-x]").onclick = end;
-  ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (helperVoice) say(steps[i].t); else try { speechSynthesis.cancel(); } catch(x){} };
+  ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (helperVoice) say(steps[i].t); else stopSay(); };
   show();
 }
 /* ===== Обучение «первое объявление»: помощник ведёт по шагам, человек нажимает сам ===== */
@@ -2984,10 +3002,10 @@ function coachSync(){
       <button class="btn sm glassy" data-v>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Выйти из обучения</button></div></div>`;
     document.body.appendChild(ov);
     ov.querySelector("[data-x]").onclick = () => coachEnd();
-    ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (!helperVoice) try { speechSynthesis.cancel(); } catch(x){} }; }
+    ov.querySelector("[data-v]").onclick = e => { helperVoice = !helperVoice; try { localStorage.setItem("mr_hvoice", helperVoice ? "1" : "0"); } catch(x){} e.target.textContent = helperVoice ? "🔊" : "🔈"; if (!helperVoice) stopSay(); }; }
   ov.hidden = false;
   ov.querySelector(".tag").hidden = !coach.practice;
-  const tx = ov.querySelector(".htx"); if (tx.textContent !== plan[1]) { tx.textContent = plan[1]; say(plan[1]); }
+  const tx = ov.querySelector(".htx"); if (coach.said !== plan[1]) { coach.said = plan[1]; tx.textContent = plan[1]; say(plan[1]); }
   const r0 = el.getBoundingClientRect(); if (r0.top < 60 || r0.bottom > innerHeight - 80) el.scrollIntoView({ block: "center", behavior: "instant" });
   const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight, P = 84, ring = ov.querySelector(".hring"), bub = ov.querySelector(".hbub");
   Object.assign(ring.style, { left: r.left - 5 + "px", top: r.top - 5 + "px", width: r.width + 10 + "px", height: r.height + 10 + "px" });
@@ -3001,7 +3019,7 @@ function coachSync(){
 function coachEnd(msg){
   coach = null; clearTimeout(coachT);
   const ov = document.querySelector(".hcoach"); if (!ov) return;
-  if (!msg) { try { speechSynthesis.cancel(); } catch(e){} return ov.remove(); }
+  if (!msg) { stopSay(); return ov.remove(); }
   ov.querySelector(".hring").hidden = true; ov.querySelector(".tag").hidden = true;
   ov.querySelector(".htx").textContent = msg; say(msg);
   const pet = ov.querySelector(".hpet"); petJump(pet, innerWidth / 2 - 42, innerHeight * 0.4, false);
