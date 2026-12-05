@@ -1364,7 +1364,7 @@ async function viewMasters(){
   const chips = [...(hasInt ? [["for","Для вас"]] : []), ["all","Все"], ...cats.map(k => [k, CATS[k]])];
   if (!feedFilter.chip || (feedFilter.chip !== "all" && !cats.includes(feedFilter.chip))) feedFilter.chip = "all";
   app.innerHTML = `
-    <div class="row"><h1>Рядом с вами</h1>${me && profile?.design?.helper && profile.design.helper !== "off" ? `<button class="helpbtn" id="helpTop" aria-label="Помощник">${HELPERS[profile.design.helper]?.svg(40) || ""}</button>` : ""}<button class="langbtn" id="langTop" data-notr aria-label="Language">${LANG.toUpperCase()}</button>${me ? `<button class="btn sm glassy" id="meTop" aria-label="Открыть личный кабинет">${esc((profile?.display_name || "Кабинет").split(" ")[0])}</button>` : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
+    <div class="row"><h1>Рядом с вами</h1>${HELPER_ON && me && profile?.design?.helper && profile.design.helper !== "off" ? `<button class="helpbtn" id="helpTop" aria-label="Помощник">${HELPERS[profile.design.helper]?.svg(40) || ""}</button>` : ""}<button class="langbtn" id="langTop" data-notr aria-label="Language">${LANG.toUpperCase()}</button>${me ? `<button class="btn sm glassy" id="meTop" aria-label="Открыть личный кабинет">${esc((profile?.display_name || "Кабинет").split(" ")[0])}</button>` : `<button class="btn sm" id="loginTop">Войти</button>`}</div>
     <div class="muted">${esc(profile?.city || "Ваш район")}</div>
     <div class="search glass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.55"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" placeholder="Что ищете: массаж, ремонт, репетитор…" value="${esc(feedFilter.q)}"></div>
@@ -2926,6 +2926,7 @@ function petSpin(pet){
 }
 /* урок «листайте вбок»: кошка показывает лапой вправо и перепрыгивает на следующую страницу; не понял — показываем палец */
 function helperSwipe(track){
+  if (!HELPER_ON) return;
   const h = HELPERS[profile?.design?.helper]; if (!h || document.querySelector(".hswipe,.htour,.hcoach,.hpick")) return;
   let done = false; try { done = localStorage.getItem("mr_swipe") === "1"; } catch(e){} if (done) return;
   const ov = document.createElement("div"); ov.className = "hcoach hswipe";
@@ -2972,7 +2973,9 @@ HELPERS.hare = { name: "Зайка", who: "зайчик", svg: (z = 120) => `<sv
     <ellipse cx="60" cy="86" rx="16" ry="11" fill="#fff"/><path d="M56 80 h8 l-4 5z" fill="#f28ba0"/><path d="M60 85 v4 q-4 4-8 1 M60 89 q4 4 8 1" stroke="#2b2420" stroke-width="2.2" fill="none" stroke-linecap="round"/>
     <rect x="55" y="91" width="10" height="7" rx="1.5" fill="#fff" stroke="#cfc8c0"/><circle cx="34" cy="78" r="5" fill="#f28b82" opacity=".45"/><circle cx="86" cy="78" r="5" fill="#f28b82" opacity=".45"/>${PAW("#ece8e3")}</svg>` };
 const helperSave = async v => { profile.design = { ...(profile.design || {}), helper: v }; await sb.from("profiles").update({ design: profile.design }).eq("id", me.id); };
+const HELPER_ON = false;   // помощник (кошка/собака/заяц) пока выключен — вернёмся, когда будет 3D-модель
 function helperPick(){
+  if (!HELPER_ON) return;
   if (document.querySelector(".hpick")) return;
   const ov = document.createElement("div"); ov.className = "hpick";
   ov.innerHTML = `<div class="hcard"><h2>Выберите помощника</h2><p class="muted">Он подскажет, как здесь всё устроено: как найти мастера, разместить объявление и оформить свою страницу.</p>
@@ -3012,6 +3015,7 @@ const say = t => { try { if (!VOICE_ON || !helperVoice) return; stopSay();
   const u = new SpeechSynthesisUtterance(tr(t).replace(/«|»|"/g, "")); u.lang = { ru: "ru-RU", en: "en-US", es: "es-ES" }[LANG];
   const v = bestVoice(); if (v) u.voice = v; u.rate = 1; u.pitch = 1.05; speechSynthesis.speak(u); } catch(e){} };
 function helperTour(){
+  if (!HELPER_ON) return;
   const h = HELPERS[profile?.design?.helper]; if (!h) return;
   document.querySelectorAll(".htour,.hpick").forEach(e => e.remove());
   window.scrollTo(0, 0);
@@ -3060,6 +3064,7 @@ function helperTour(){
 let coach = null, coachT = 0;
 const localPhoto = f => { const u = URL.createObjectURL(f); (post._files ||= {})[u] = f; return u; };
 function coachStart(practice){
+  if (!HELPER_ON) return;
   coach = { practice };
   post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null, practice };
   go("masters");
@@ -3118,6 +3123,7 @@ function coachEnd(msg){
   setTimeout(() => ov.remove(), 9000);
 }
 function helperTips(first){
+  if (!HELPER_ON) return;
   const h = HELPERS[profile?.design?.helper]; if (!h) return helperPick();
   document.querySelectorAll(".hpick").forEach(e => e.remove());
   const ov = document.createElement("div"); ov.className = "hpick";
