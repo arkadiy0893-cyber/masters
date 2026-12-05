@@ -286,6 +286,12 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .pv .pvbtns button{flex:1}
 .pv .pvx{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;padding:4px 8px}
 .lpall{margin-top:4px}
+.upw,.lphotos .upw{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);z-index:3;pointer-events:none}
+.upo{position:relative;width:46px;height:46px;display:grid;place-items:center;color:#fff}
+.lprev .upo{width:72px;height:72px}.lprev .upo b{font-size:16px}
+.upo svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.upo circle{fill:none;stroke-width:3.5}.upo .upbg{stroke:rgba(255,255,255,.3)}.upo .upfg{stroke:#fff;stroke-linecap:round;transition:stroke-dasharray .2s}
+.upo b{font-size:11px;position:relative}
 .lside .lphotos{margin-top:4px}.lside .lphotos img,.lside .lphotos label{width:52px;height:64px}
 .mylist{display:grid;gap:12px}
 .lrow{display:flex;gap:12px;align-items:flex-start}
@@ -2653,12 +2659,28 @@ function shrinkImage(file, max = 1600, q = .82){
     im.src = u;
   });
 }
-async function upload(file, kind){
-  const small = await shrinkImage(file);
+async function upload(file, kind, onp){
+  onp?.(3);
+  const small = await shrinkImage(file); onp?.(12);
   const ext = small === file ? (file.name.split(".").pop() || "jpg").toLowerCase() : "jpg";
-  const path = `${me.id}/${kind}-${Date.now()}.${ext}`;
-  const { error } = await sb.storage.from("media").upload(path, small, { upsert: true, contentType: small.type || file.type });
-  if (error) throw error;
+  const path = `${me.id}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  if (onp && typeof __resetDemo !== "function") {
+    // своя отправка, чтобы видеть проценты (у supabase-js их нет)
+    const { data } = await sb.auth.getSession();
+    await new Promise((res, rej) => { const x = new XMLHttpRequest();
+      x.open("POST", `${SB_URL}/storage/v1/object/media/${path}`);
+      x.setRequestHeader("apikey", SB_KEY); x.setRequestHeader("Authorization", "Bearer " + (data?.session?.access_token || SB_KEY));
+      x.setRequestHeader("x-upsert", "true"); x.setRequestHeader("cache-control", "max-age=3600"); x.setRequestHeader("Content-Type", small.type || file.type || "image/jpeg");
+      x.upload.onprogress = e => { if (e.lengthComputable) onp(12 + Math.round(e.loaded / e.total * 86)); };
+      x.onload = () => { if (x.status < 300) return res(); let m = ""; try { m = JSON.parse(x.responseText).message; } catch(e){} rej(new Error(m || "Фото не загрузилось (" + x.status + ")")); };
+      x.onerror = () => rej(new Error("Нет связи — фото не загрузилось. Попробуйте ещё раз."));
+      x.send(small); });
+  } else {
+    if (onp) for (let i = 1; i <= 8; i++) { await new Promise(r => setTimeout(r, 90)); onp(12 + i * 10); }   // демо: изображаем загрузку
+    const { error } = await sb.storage.from("media").upload(path, small, { upsert: true, contentType: small.type || file.type });
+    if (error) throw error;
+  }
+  onp?.(100);
   return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
 }
 
@@ -3050,17 +3072,35 @@ function viewPost(step = "start"){
   const nx = app.querySelector("#pnext");
   if (nx) nx.onclick = () => viewPost("listing");
   /* последний шаг: фото и название объявления */
-  const upMany = fs => Promise.all(fs.map(f => post.practice ? localPhoto(f) : upload(f, "listing")));
-  app.querySelectorAll("#lphoto,#lphoto2").forEach(lf => lf.onchange = async () => { const fs = [...lf.files]; if (!fs.length) return; const er = app.querySelector("#perr"); er.textContent = fs.length > 1 ? `Загружаю фото: ${fs.length}…` : "Загружаю фото…";
-    try { post.photos = post.photos || []; const urls = await upMany(fs.slice(0, 1 + 9 - post.photos.length)); post.photo = urls[0]; post.photos.push(...urls.slice(1)); coachSync(); viewPost("listing"); } catch(e){ showErr(er, e); } });
+  // Загрузка с процентами: фото видны сразу (из телефона), поверх каждого — сколько загрузилось
+  const upMany = async (fs, main) => {
+    if (post.practice) return fs.map(f => localPhoto(f));
+    const er = app.querySelector("#perr"), items = fs.map(f => ({ src: URL.createObjectURL(f), pct: 0 }));
+    const ring = it => `<span class="upo"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="upbg"/><circle cx="18" cy="18" r="15" class="upfg" style="stroke-dasharray:${(it.pct * 0.9425).toFixed(1)} 94.25"/></svg><b>${it.pct}%</b></span>`;
+    const draw = () => { items.forEach((it, i) => { const el = app.querySelector(`[data-up="${i}"]`); if (el) el.innerHTML = ring(it); });
+      const done = items.filter(x => x.pct >= 100).length, avg = Math.round(items.reduce((a, x) => a + x.pct, 0) / items.length);
+      er.textContent = `Загружаю фото: ${done} из ${items.length} · ${avg}%`; };
+    // показать превью сразу
+    const lp = app.querySelector("#lprev"), box = app.querySelector(".lphotos"), addBtn = box?.querySelector("label");
+    items.forEach((it, i) => {
+      if (main && i === 0 && lp) { const im = lp.querySelector("img.cover"); im.src = it.src; im.hidden = false; lp.querySelector(".lph").hidden = true; lp.classList.remove("empty");
+        lp.querySelector("[data-up]")?.remove(); lp.insertAdjacentHTML("beforeend", `<span class="upw" data-up="0"></span>`); }
+      else if (box) { const sp = document.createElement("span"); sp.innerHTML = `<img src="${it.src}" alt=""><span class="upw" data-up="${i}"></span>`; box.insertBefore(sp, addBtn || null); } });
+    draw();
+    app.querySelectorAll("#lphoto,#lphoto2,#lmore").forEach(x => x.disabled = true);
+    try { return await Promise.all(fs.map((f, i) => upload(f, "listing", p => { items[i].pct = p; draw(); }))); }
+    finally { items.forEach(it => URL.revokeObjectURL(it.src)); }
+  };
+  app.querySelectorAll("#lphoto,#lphoto2").forEach(lf => lf.onchange = async () => { const fs = [...lf.files]; if (!fs.length) return; const er = app.querySelector("#perr");
+    try { post.photos = post.photos || []; const urls = await upMany(fs.slice(0, 1 + 9 - post.photos.length), true); post.photo = urls[0]; post.photos.push(...urls.slice(1)); coachSync(); viewPost("listing"); } catch(e){ showErr(er, e); app.querySelectorAll("#lphoto,#lphoto2,#lmore").forEach(x => x.disabled = false); } });
   const lpr = app.querySelector("#lprice"); if (lpr) lpr.oninput = () => { post.price = lpr.value === "" ? null : Math.max(0, Math.round(+lpr.value)); };
   const lfr = app.querySelector("#lfrom"); if (lfr) lfr.onchange = () => { post.priceFrom = lfr.checked; };
   if (step === "listing") bindBlocksPicker(app);
   const lds = app.querySelector("#ldesc"); if (lds) { lds.oninput = () => { post.desc = lds.value; }; lds.onblur = () => { post._descSeen = true; coachSync(); }; }
   app.querySelectorAll("[data-lrm]").forEach(b => b.onclick = e => { e.preventDefault(); post.photos.splice(+b.dataset.lrm, 1); viewPost("listing"); });
   app.querySelectorAll("[data-lpv]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); photoViewer(+b.dataset.lpv); });
-  const lmo = app.querySelector("#lmore"); if (lmo) lmo.onchange = async () => { const er = app.querySelector("#perr"); er.textContent = "Загружаю фото…";
-    try { post.photos = post.photos || []; post.photos.push(...await upMany([...lmo.files].slice(0, 9 - post.photos.length))); viewPost("listing"); } catch(e){ showErr(er, e); } };
+  const lmo = app.querySelector("#lmore"); if (lmo) lmo.onchange = async () => { const er = app.querySelector("#perr");
+    try { post.photos = post.photos || []; post.photos.push(...await upMany([...lmo.files].slice(0, 9 - post.photos.length), false)); viewPost("listing"); } catch(e){ showErr(er, e); viewPost("listing"); } };
   const lt = app.querySelector("#ltitle"); if (lt) lt.oninput = () => { post.title = lt.value; const n = app.querySelector("#lprev .sub"); if (n) n.textContent = lt.value || "Название"; };
   const pub = app.querySelector("#lpub");
   if (pub) pub.onclick = async () => {
