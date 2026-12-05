@@ -1104,7 +1104,8 @@ function smiley(score, size=22){
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="hsl(${hue} ${sat}% ${lig}%)"/><circle cx="8.3" cy="9.5" r="1.4" fill="#2a2522"/><circle cx="15.7" cy="9.5" r="1.4" fill="#2a2522"/><path d="M7 15 Q12 ${15+curve} 17 15" stroke="#2a2522" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
 }
 /* подписи только хорошие; при низком рейтинге — один смайлик, без обидных слов */
-const scoreLabel = s => s == null ? "Новый мастер" : s >= 3 ? "Отлично" : s >= 0 ? "Хорошо" : "";
+const SCORE_WORDS = ["Начинающий", "Проверенный", "Хороший", "Рекомендуем", "Отлично", "Лучший выбор"];
+const scoreLabel = s => { if (s == null) return SCORE_WORDS[0]; const r = Math.round(+s); return r < 0 ? "" : SCORE_WORDS[Math.min(5, r)]; };
 
 function stopChat(){ if (chatChannel){ sb.removeChannel(chatChannel); chatChannel = null; } }
 
@@ -1409,7 +1410,7 @@ async function viewMaster(id){
         <button data-b="ava" class="storyava ${stories?.length ? (storySeen(m.id, stories) ? "seen" : "has") : ""}" id="sava" aria-label="${stories?.length ? "Смотреть сторис" : esc(m.display_name)}"><div class="in">${m.avatar_url ? `<img src="${esc(m.avatar_url)}" alt="" style="${D.avt ? "object-fit:contain;transform:" + bgTf(D.avt) : ""}">` : esc(initials(m.display_name))}</div></button>
         <div class="hcol"><div class="hname" data-b="name"><h1>${esc(m.display_name)}</h1></div>
           <div class="hinfo" data-b="info"><div class="sub tx">${esc(m.specialty || "Мастер")}${m.city ? " · " + esc(m.city) : ""}</div>
-          <div class="score">${smiley(m.rating, 20)} <span class="tx">${scoreLabel(m.rating)}</span><span class="vbadge" data-vf="${esc(m.id)}" hidden>✓ Проверенный профиль</span></div></div></div>
+          <div class="score">${smiley(m.rating, 20)} <span class="tx">${scoreLabel(m.rating)}</span></div></div></div>
       </div>
       <div class="acts">${mine ? `
         <button class="main" id="myBook" data-b="book"><span class="tx">Мои записи</span></button>
@@ -1497,7 +1498,6 @@ async function viewMaster(id){
     const sl = slides.find(x => x.id === g); if (!sl) return;
     if (sl.sub) return openSub(sl);
     const vi = vis.indexOf(sl); if (vi >= 0) { navStack.push(curIdx()); goIdx(vi); } });
-  markVerified(m.id);
   /* контакты — только для вошедших; хранятся отдельно, гостям база их не отдаёт */
   app.querySelectorAll("[data-login]").forEach(b => b.onclick = () => needLogin("Войдите, чтобы увидеть телефон и адрес мастера", { master: m.id }));
   const ctb = [...app.querySelectorAll(".ctbox")];
@@ -2879,12 +2879,9 @@ async function viewAdmin(){
           <div class="muted" data-cnt>Фото работ: ${cnt[x.id] || 0} из ${x.photo_limit || WORK_LIMIT}</div>
           <div class="alim"><span>Лимит</span><input type="number" min="0" max="10000" step="10" value="${x.photo_limit || WORK_LIMIT}" aria-label="Лимит фото"><button class="btn sm" data-save>Сохранить</button>
             ${[100, 300, 1000].map(n => `<button class="btn sm glassy" data-n="${n}">${n}</button>`).join("")}</div>
-          <label class="pgsub"><input type="checkbox" data-ver ${x.verified ? "checked" : ""}> ✓ Проверенный профиль</label>
           <div class="note" data-note></div></div></div>`).join("")}</div>` : `<div class="card glass muted">Никого не нашлось.</div>`;
     box.querySelectorAll("[data-u]").forEach(c => { const x = ps.find(y => y.id === c.dataset.u), inp = c.querySelector("input"), note = c.querySelector("[data-note]");
       c.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { inp.value = b.dataset.n; });
-      c.querySelector("[data-ver]").onchange = async e => { note.textContent = "Сохраняю…"; const { error } = await sb.from("profiles").update({ verified: e.target.checked }).eq("id", x.id);
-        if (error) { e.target.checked = !e.target.checked; return showErr(note, error); } x.verified = e.target.checked; verifiedCache[x.id] = x.verified; note.textContent = x.verified ? "Отмечен как проверенный." : "Отметка снята."; };
       c.querySelector("[data-save]").onclick = async () => { const v = Math.max(0, Math.min(10000, parseInt(inp.value, 10) || WORK_LIMIT));
         note.textContent = "Сохраняю…";
         const { error } = await sb.from("profiles").update({ photo_limit: v }).eq("id", x.id);
@@ -2957,9 +2954,9 @@ function viewListing(lid){
     ${it._price != null ? `<div class="lvp">${it._from ? "от " : ""}${money(it._price)}</div>` : `<div class="muted">Цена по договорённости</div>`}
     ${it._desc ? `<div class="lvd">${esc(it._desc)}</div>` : ""}
     ${(it.design?.tags || []).length ? `<div class="ptags" style="margin:10px 0">${it.design.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
-    <button class="card glass lvm" id="lvm"><img src="${esc(it.avatar_url && !it._photos.includes(it.avatar_url) ? it.avatar_url : art(it.id, it.theme || "warm", 120, 120))}" alt=""><span><b>${esc(it.display_name)}</b><span class="muted">${smiley(it.rating, 16)} ${scoreLabel(it.rating)}${it.city ? " · " + esc(it.city) : ""}</span><span class="vbadge" data-vf="${esc(it.id)}" hidden>✓ Проверенный профиль</span></span><span aria-hidden="true">›</span></button>
+    <button class="card glass lvm" id="lvm"><img src="${esc(it.avatar_url && !it._photos.includes(it.avatar_url) ? it.avatar_url : art(it.id, it.theme || "warm", 120, 120))}" alt=""><span><b>${esc(it.display_name)}</b><span class="muted">${smiley(it.rating, 16)} ${scoreLabel(it.rating)}${it.city ? " · " + esc(it.city) : ""}</span></span><span aria-hidden="true">›</span></button>
     ${me?.id === it.id ? "" : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvbook" style="flex:1">Записаться</button><button class="btn glassy" id="lvmsg" style="flex:1">Написать</button></div>`}`;
-  app.querySelector("#lvback").onclick = () => goBack(() => viewMasters()); markVerified(it.id);
+  app.querySelector("#lvback").onclick = () => goBack(() => viewMasters());
   app.querySelector("#lvm").onclick = () => viewMaster(it.id);
   const gal = app.querySelector(".lvgal"), dots = [...app.querySelectorAll(".lvn i")];
   gal.addEventListener("scroll", () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, n) => d.classList.toggle("on", n === k)); }, { passive: true });
