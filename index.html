@@ -1278,8 +1278,45 @@ function setTab(tab){ [...tabs.children].forEach(b => b.classList.toggle("on", b
 /* ---------- Кнопка «назад» в браузере ----------
    Каждый экран сайта — своя запись в истории браузера, поэтому «назад» возвращает на прошлый экран, а не уводит с сайта. */
 const hist = []; let histIdx = -1, histReplay = false;
+/* ---------- Обновление страницы возвращает туда же ----------
+   Где человек сейчас — ключ экрана в sessionStorage (живёт, пока открыта вкладка); черновик объявления и прокрутка — там же. */
+let restoring = false;
+function saveHere(){ try { sessionStorage.setItem("mr_scroll", String(window.scrollY));
+  if (!post.practice && (sessionStorage.getItem("mr_here") || "").startsWith("post:")) sessionStorage.setItem("mr_post", JSON.stringify(post)); } catch(e){} }
+window.addEventListener("pagehide", saveHere);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveHere(); });
+async function restoreHere(){
+  let key = "", y = 0; try { key = sessionStorage.getItem("mr_here") || ""; y = +sessionStorage.getItem("mr_scroll") || 0; } catch(e){}
+  if (!key || key === "auth") return false;
+  const [kind, ...rest] = key.split(":"), arg = rest.join(":");
+  const guest = !me;
+  const run = async () => {
+    if (kind === "l") { await viewMasters(); for (let i = 0; i < 50 && !feedItems.some(x => String(x._lid) === arg); i++) await new Promise(r => setTimeout(r, 100));
+      if (!feedItems.some(x => String(x._lid) === arg)) return false; viewListing(arg); return true; }
+    if (key === "tab:masters") { go("masters"); return true; }
+    if (kind === "m") { if (guest || arg !== me.id) { go("masters"); openFromHash(arg); } else openMyPage(); return true; }
+    if (kind === "book") { go("masters"); openFromHash(rest[0]); return true; }
+    if (guest) return false;
+    if (kind === "tab") { go(arg); return true; }
+    if (kind === "site") { siteEdit = true; openMyPage(); return true; }
+    if (kind === "orders") { go("orders"); viewOrders(arg); return true; }
+    if (kind === "order") { go("orders"); viewOrder(arg); return true; }
+    if (kind === "blocks") { viewBlocks(); return true; }
+    if (kind === "admin") { viewAdmin(); return true; }
+    if (kind === "mylist" || kind === "promo") { viewMyListings(); return true; }
+    if (kind === "post") { let d = null; try { d = JSON.parse(sessionStorage.getItem("mr_post") || "null"); } catch(e){}
+      if (!d || (arg !== "start" && arg !== "sphere" && !d.cat)) { go("mine"); return true; }
+      go("mine"); post = d; viewPost(arg); return true; }
+    return false; };
+  restoring = true; let ok = false;
+  try { ok = await run(); } catch(e){ ok = false; } finally { restoring = false; }
+  try { sessionStorage.setItem("mr_here", key); } catch(e){}
+  if (ok && y) [200, 700, 1500].forEach(t => setTimeout(() => window.scrollTo(0, y), t));
+  return ok;
+}
 function remember(key, fn, url){
   coachSoon(key);
+  if (!restoring) { try { sessionStorage.setItem("mr_here", key); } catch(e){} }
   if (histReplay) return;
   const u = url || location.pathname;
   const own = k => k === "site" || k === "m:" + me?.id;   // своя страница и её правка — один шаг истории
@@ -4386,7 +4423,7 @@ sb.auth.onAuthStateChange((_e, session) => {
     me = session?.user || null;
     if (!me){
       stopChat(); profile = null;
-      if (!booted || was) { booted = true; tabs.hidden = false; const h = location.hash.match(/^#m-(.+)$/); if (h && !was) openFromHash(h[1]); else go("masters"); }
+      if (!booted || was) { booted = true; tabs.hidden = false; const h = location.hash.match(/^#m-(.+)$/); if (h && !was) openFromHash(h[1]); else if (was || !(await restoreHere())) go("masters"); }
       return;
     }
     if (was === me.id) return;
@@ -4394,7 +4431,7 @@ sb.auth.onAuthStateChange((_e, session) => {
     await loadProfile();
     const back = afterLogin; afterLogin = null;
     const h = location.hash.match(/^#m-(.+)$/), mid = back?.master || h?.[1];
-    if (mid) openFromHash(mid); else go("masters");
+    if (mid) openFromHash(mid); else if (back || !(await restoreHere())) go("masters");
   }, 0);
 });
 </script>
