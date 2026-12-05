@@ -2847,10 +2847,22 @@ const RELATED_GROUPS = [
 ];
 /* каждый выбранный раздел добавляет свои подсказки: дренаж → септики, фундаменты, земляные работы…
    связи берём из групп выше и из каталога инструментов (что делают одним инструментом — то и связано) */
+// Статистика «какие разделы берут вместе» — из базы (функция tag_pairs), кэш на 12 часов
+let TAG_STATS = null;
+function loadTagStats(){
+  if (TAG_STATS || loadTagStats.busy) return; loadTagStats.busy = true;
+  try { const c = JSON.parse(localStorage.getItem("mr_tagstats") || "null"); if (c && Date.now() - c.at < 432e5) { TAG_STATS = c.d; return; } } catch(e){}
+  if (!sb?.rpc) return;
+  Promise.resolve(sb.rpc("tag_pairs")).then(r => { if (r?.error || !Array.isArray(r?.data)) return;
+    const d = {}; for (const x of r.data) (d[x.a] ||= []).push([x.b, x.n, x.na]); TAG_STATS = d;
+    try { localStorage.setItem("mr_tagstats", JSON.stringify({ at: Date.now(), d })); } catch(e){} }).catch(() => {});
+}
 function relatedTags(sel){
   const score = new Map(), order = [];
   const add = (x, w) => { if (sel.includes(x)) return; if (!score.has(x)) order.push(x); score.set(x, (score.get(x) || 0) + w); };
   sel.forEach((t, k) => { const fresh = k === sel.length - 1 ? 10 : 0;   // последний выбранный — его подсказки первыми
+    // выученные связи: доля мастеров с разделом t, которые взяли и x; чем больше мастеров, тем сильнее голос статистики
+    for (const [x, n, na] of (TAG_STATS?.[t] || [])) if (na >= 5) add(x, (n / na) * (6 + Math.min(na, 200) / 2) * (fresh ? 2 : 1));
     for (const g of RELATED_GROUPS) if (g.includes(t)) g.forEach(x => add(x, 3 + fresh));
     for (const tl of (typeof TOOLS !== "undefined" ? TOOLS : [])) { const i = tl.t.indexOf(t);   // только основные работы инструмента, иначе «дрон» свяжет ландшафт со свадьбами
       if (i >= 0 && i < 4) tl.t.slice(0, 6).forEach(x => add(x, 1 + fresh)); } });
@@ -2859,7 +2871,7 @@ function relatedTags(sel){
 const POP_SPHERES = ["beauty", "repair", "home", "tech", "auto", "moving"];
 let post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null };
 function viewPost(step = "start"){
-  remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
+  loadTagStats(); remember(step === "start" ? "tab:mine" : "post:" + step, () => viewPost(step)); tabs.hidden = false;
   stopChat(); closeSheet(); app.classList.remove("bleed"); setTab("mine"); window.scrollTo(0, 0);
   const back = to => `<button class="linkback" data-to="${to}">← Назад</button>`;
   const tile = (k, name, sub, ic) => `<button class="ptile glass" data-pick="${k}">${ic ? `<span class="pic">${ic}</span>` : ""}<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
