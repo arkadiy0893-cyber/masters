@@ -166,8 +166,23 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .htour .hring{position:fixed;border-radius:14px;box-shadow:0 0 0 3px #ffd54a,0 0 0 9999px rgba(0,0,0,.25);transition:all .45s ease;pointer-events:none;animation:hpulse 1.2s ease-in-out infinite}
 @keyframes hpulse{50%{box-shadow:0 0 0 6px #ffd54a,0 0 0 9999px rgba(0,0,0,.25)}}
 .hpet{position:fixed;width:96px;height:96px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));z-index:2}
-.hpet .hin{width:100%;height:100%;transform-origin:50% 100%;animation:hbreath 2.4s ease-in-out infinite}
+.hpet .hflip,.hpet .hin{width:100%;height:100%}
+.hpet .hin{transform-origin:50% 100%;animation:hbreath 2.4s ease-in-out infinite}
 .hpet.fly .hin{animation:none}
+.hpet svg{overflow:visible}
+.kcat g{transform-box:view-box;transition:transform .16s ease}
+.kcat .ktail{transform-origin:84px 106px;animation:ktail 1.8s ease-in-out infinite}
+@keyframes ktail{0%,100%{transform:rotate(4deg)}50%{transform:rotate(-20deg)}}
+.kcat .khead{transform-origin:60px 86px;animation:khead 3.4s ease-in-out infinite}
+@keyframes khead{0%,100%{transform:rotate(0)}30%{transform:rotate(-6deg)}65%{transform:rotate(5deg)}}
+.kcat .kbody{transform-origin:60px 116px}.kcat .kleg{transform-origin:60px 94px}
+.hpet:not(.fly) .kcat .kr{opacity:0}
+.hpet.fly .paw{display:none}
+.hpet.fly .kcat .khead,.hpet.fly .kcat .ktail{animation:none}
+.hpet.crouch .kcat .kbody{transform:scale(1.08,.82)}.hpet.crouch .kcat .khead{transform:translateY(10px)}.hpet.crouch .kcat .kleg{transform:translateY(6px) scaleY(.7)}.hpet.crouch .kcat .ktail{transform:rotate(18deg)}
+.hpet.air .kcat .kbody{transform:scale(.94,1.1)}.hpet.air .kcat .khead{transform:translateY(-4px) rotate(-5deg)}.hpet.air .kcat .kleg{transform:translateY(5px) scaleY(1.3)}.hpet.air .kcat .ktail{transform:rotate(-32deg) scale(1.05)}
+.hpet.land .kcat .kbody{transform:scale(1.12,.8)}.hpet.land .kcat .khead{transform:translateY(11px)}.hpet.land .kcat .kleg{transform:translateY(7px) scaleY(.6)}
+.hpet.crouch .hin:not(:has(.kcat)){transform:scale(1.1,.85)}.hpet.land .hin:not(:has(.kcat)){transform:scale(1.12,.84)}
 @keyframes hbreath{50%{transform:scale(1.03,.97)}}
 .hpet .paw{transform-box:fill-box;transform-origin:30% 90%;animation:hwave 1s ease-in-out infinite}
 @keyframes hwave{50%{transform:rotate(-28deg) translate(2px,-4px)}}
@@ -2843,42 +2858,61 @@ async function markVerified(id){
 /* ===== Виртуальный помощник: мультяшные кошечка или собачка, подсказывают новичку ===== */
 /* лапка, которой помощник показывает на нужное место (машет) */
 const PAW = (c, tip = c, bean = "#fde7d4") => `<g class="paw"><path d="M92 104 q8-22 20-26" stroke="${c}" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="112" cy="77" r="8" fill="${tip}"/><circle cx="109" cy="70" r="2.6" fill="${bean}"/><circle cx="115" cy="70" r="2.6" fill="${bean}"/><circle cx="118" cy="76" r="2.6" fill="${bean}"/></g>`;
-/* прыжок по дуге с места на место: подскок, полёт, приземление с «пружинкой» */
-function petJump(pet, x, y, flip){
-  const r = pet.getBoundingClientRect(), had = pet.style.left !== "";
-  const x0 = had ? r.left : x, y0 = had ? r.top : -130;
-  Object.assign(pet.style, { left: x + "px", top: y + "px" });
-  const inner = pet.querySelector(".hin"), sx = flip ? -1 : 1, dx = x0 - x, dy = y0 - y;
-  if (inner) inner.style.transform = `scaleX(${sx})`;
-  if (!pet.animate || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) return;
-  const lift = Math.min(160, 50 + Math.hypot(dx, dy) * 0.35);
-  pet.classList.add("fly");
-  const a = pet.animate([
-    { transform: `translate(${dx}px,${dy}px) scale(1.06,.88)` },
-    { transform: `translate(${dx * 0.75}px,${dy * 0.75 - lift * 0.75}px) rotate(${-10 * sx}deg) scale(.94,1.08)`, offset: .25 },
-    { transform: `translate(${dx * 0.5}px,${dy * 0.5 - lift}px) rotate(${-14 * sx}deg)`, offset: .5 },
-    { transform: `translate(${dx * 0.2}px,${dy * 0.2 - lift * 0.55}px) rotate(${6 * sx}deg)`, offset: .78 },
-    { transform: "translate(0,0) scale(1.12,.84)", offset: .9 },
-    { transform: "translate(0,0) scale(1,1)" }
-  ], { duration: 700, easing: "ease-in-out" });
-  a.onfinish = () => pet.classList.remove("fly");
+/* прыжок как у настоящей кошки: развернуться в сторону прыжка, присесть, оттолкнуться, лететь (лапы вперёд, хвост трубой),
+   приземлиться с пружинкой и повернуться к цели. Первый раз помощник появляется наверху и спрыгивает вниз. */
+function petJump(pet, x, y, mirror){
+  const tok = pet._tok = (pet._tok || 0) + 1, alive = () => pet._tok === tok && pet.isConnected;
+  const fl = pet.querySelector(".hflip"), wait = ms => new Promise(r => setTimeout(r, ms));
+  const face = async sx => { const cur = +(pet.dataset.sx || 1); if (cur === sx) return; pet.dataset.sx = sx;
+    if (fl.animate) await fl.animate([{ transform: `scaleX(${cur})` }, { transform: "scaleX(.08)" }, { transform: `scaleX(${sx})` }], { duration: 260, easing: "ease-in-out" }).finished.catch(() => {});
+    fl.style.transform = `scaleX(${sx})`; };
+  (async () => {
+    if (!pet.dataset.placed) {   // появляется наверху экрана
+      pet.dataset.placed = 1; pet.dataset.sx = 1; fl.style.transform = "scaleX(1)";
+      Object.assign(pet.style, { left: Math.round(innerWidth / 2 - pet.offsetWidth / 2) + "px", top: "max(8px, env(safe-area-inset-top))" });
+      pet.animate?.([{ opacity: 0, transform: "translateY(-40px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "ease-out" });
+      await wait(900); if (!alive()) return; }
+    const r = pet.getBoundingClientRect(); pet.getAnimations?.().forEach(a => a.cancel());
+    pet.classList.remove("crouch", "air", "land", "fly");
+    const dx = r.left - x, dy = r.top - y, end = mirror ? -1 : 1;
+    if (Math.abs(dx) < 3 && Math.abs(dy) < 3) { Object.assign(pet.style, { left: x + "px", top: y + "px" }); return face(end); }
+    Object.assign(pet.style, { left: r.left + "px", top: r.top + "px" });
+    if (Math.abs(dx) > 30) await face(dx > 0 ? -1 : 1); if (!alive()) return;     // смотрит туда, куда прыгает
+    pet.classList.add("fly", "crouch"); await wait(200); if (!alive()) return;   // присела
+    pet.classList.remove("crouch"); pet.classList.add("air");
+    Object.assign(pet.style, { left: x + "px", top: y + "px" });
+    const dist = Math.hypot(dx, dy), lift = Math.min(140, 40 + dist * 0.3) * (dy < -60 ? 0.5 : 1), sx = +(pet.dataset.sx || 1);
+    if (pet.animate) await pet.animate([
+      { transform: `translate(${dx}px,${dy}px)` },
+      { transform: `translate(${dx * 0.62}px,${dy * 0.7 - lift}px) rotate(${-12 * sx}deg)`, offset: .4 },
+      { transform: `translate(${dx * 0.25}px,${dy * 0.28 - lift * 0.45}px) rotate(${8 * sx}deg)`, offset: .75 },
+      { transform: "translate(0,0) rotate(0)" }
+    ], { duration: Math.min(900, 480 + dist * 0.6), easing: "cubic-bezier(.35,.1,.55,1)" }).finished.catch(() => {});
+    if (!alive()) return;
+    pet.classList.remove("air"); pet.classList.add("land"); await wait(190); if (!alive()) return;   // приземлилась
+    pet.classList.remove("land", "fly");
+    await face(end);   // повернулась к тому, что показывает
+  })();
 }
 const HELPERS = {
-  cat: { name: "Мурка", who: "кошечка", svg: (z = 120) => `<svg width="${z}" height="${z}" viewBox="0 0 120 120" aria-hidden="true">
+  cat: { name: "Мурка", who: "кошечка", svg: (z = 120) => `<svg class="kcat" width="${z}" height="${z}" viewBox="0 0 120 120" aria-hidden="true" overflow="visible">
     <defs><radialGradient id="kfur" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#b9bcc4"/><stop offset="1" stop-color="#7f838d"/></radialGradient>
       <radialGradient id="kwh" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e7e5ea"/></radialGradient>
       <radialGradient id="keye" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#3a3430"/><stop offset=".55" stop-color="#14110f"/><stop offset=".78" stop-color="#7a5a2a"/><stop offset="1" stop-color="#e9dcc0"/></radialGradient></defs>
-    <path d="M86 104 q22-4 20-26 q-1-12 6-14" stroke="#868a94" stroke-width="10" fill="none" stroke-linecap="round"/>
-    <ellipse cx="60" cy="98" rx="26" ry="20" fill="url(#kfur)"/><ellipse cx="60" cy="96" rx="15" ry="17" fill="url(#kwh)"/>
-    <ellipse cx="49" cy="114" rx="7" ry="5" fill="#f4f1ee"/><ellipse cx="71" cy="114" rx="7" ry="5" fill="#f4f1ee"/>
-    <path d="M22 44 L24 6 L50 26Z M98 44 L96 6 L70 26Z" fill="#8f939c"/><path d="M28 36 L29 14 L45 28Z M92 36 L91 14 L75 28Z" fill="#f0a39a"/>
-    <ellipse cx="60" cy="54" rx="42" ry="36" fill="url(#kfur)"/>
-    <path d="M60 30 q-8 14-20 30 q4 26 20 28 q16-2 20-28 q-12-16-20-30z" fill="url(#kwh)"/>
-    <g class="eyes"><circle cx="41" cy="54" r="11" fill="url(#keye)"/><circle cx="79" cy="54" r="11" fill="url(#keye)"/>
-      <circle cx="37" cy="49" r="3.4" fill="#fff"/><circle cx="75" cy="49" r="3.4" fill="#fff"/><circle cx="44" cy="58" r="1.3" fill="#fff" opacity=".8"/><circle cx="82" cy="58" r="1.3" fill="#fff" opacity=".8"/></g>
-    <path d="M55 66 q5-3 10 0 q-1 5-5 6 q-4-1-5-6z" fill="#f08a84"/><path d="M60 72 v3 q-3 3-6 1 M60 75 q3 3 6 1" stroke="#6b5f5a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <path d="M14 66 l24 2 M16 74 l23-1 M106 66 l-24 2 M104 74 l-23-1" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".9"/>
-    <circle cx="33" cy="70" r="4.5" fill="#f28b82" opacity=".3"/><circle cx="87" cy="70" r="4.5" fill="#f28b82" opacity=".3"/>${PAW("#8f939c", "#f4f1ee", "#f3b5ae")}</svg>` },
+    <g class="ktail"><path d="M84 106 q24-2 22-24 q-1-12 6-15" stroke="#868a94" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M106 76 q0-6 6-9" stroke="#6f737c" stroke-width="10" fill="none" stroke-linecap="round"/></g>
+    <g class="kbody"><ellipse cx="38" cy="106" rx="12" ry="9" fill="#868a94"/><ellipse cx="82" cy="106" rx="12" ry="9" fill="#868a94"/>
+      <ellipse cx="60" cy="97" rx="25" ry="20" fill="url(#kfur)"/><ellipse cx="60" cy="96" rx="14" ry="16" fill="url(#kwh)"/></g>
+    <g class="kleg kl"><rect x="44" y="94" width="11" height="20" rx="5.5" fill="#8f939c"/><ellipse cx="49.5" cy="114" rx="7" ry="4.5" fill="#f4f1ee"/></g>
+    <g class="kleg kr"><rect x="65" y="94" width="11" height="20" rx="5.5" fill="#8f939c"/><ellipse cx="70.5" cy="114" rx="7" ry="4.5" fill="#f4f1ee"/></g>
+    <g class="khead"><path d="M22 44 L24 6 L50 26Z M98 44 L96 6 L70 26Z" fill="#8f939c"/><path d="M28 36 L29 14 L45 28Z M92 36 L91 14 L75 28Z" fill="#f0a39a"/>
+      <ellipse cx="60" cy="54" rx="42" ry="36" fill="url(#kfur)"/>
+      <path d="M60 30 q-8 14-20 30 q4 26 20 28 q16-2 20-28 q-12-16-20-30z" fill="url(#kwh)"/>
+      <g class="eyes"><circle cx="41" cy="54" r="11" fill="url(#keye)"/><circle cx="79" cy="54" r="11" fill="url(#keye)"/>
+        <circle cx="37" cy="49" r="3.4" fill="#fff"/><circle cx="75" cy="49" r="3.4" fill="#fff"/><circle cx="44" cy="58" r="1.3" fill="#fff" opacity=".8"/><circle cx="82" cy="58" r="1.3" fill="#fff" opacity=".8"/></g>
+      <path d="M55 66 q5-3 10 0 q-1 5-5 6 q-4-1-5-6z" fill="#f08a84"/><path d="M60 72 v3 q-3 3-6 1 M60 75 q3 3 6 1" stroke="#6b5f5a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <path d="M14 66 l24 2 M16 74 l23-1 M106 66 l-24 2 M104 74 l-23-1" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".9"/>
+      <circle cx="33" cy="70" r="4.5" fill="#f28b82" opacity=".3"/><circle cx="87" cy="70" r="4.5" fill="#f28b82" opacity=".3"/></g>
+    ${PAW("#8f939c", "#f4f1ee", "#f3b5ae")}</svg>` },
   dog: { name: "Бобик", who: "собачка", svg: (z = 120) => `<svg width="${z}" height="${z}" viewBox="0 0 120 120" aria-hidden="true">
     <ellipse cx="60" cy="64" rx="40" ry="42" fill="#c99a6b"/><path d="M24 34 q-18 22 -6 50 q10 4 16-6 q-2-26 6-40z M96 34 q18 22 6 50 q-10 4 -16-6 q2-26 -6-40z" fill="#7a5233"/>
     <ellipse cx="72" cy="46" rx="14" ry="11" fill="#f1dcc3"/>
@@ -2948,7 +2982,7 @@ function helperTour(){
       act: ["Настоящее", () => coachStart(false)], act2: ["Учебное", () => coachStart(true)], skip: "Потом" }
   ].filter(x => !x.sel || document.querySelector(x.sel));
   const ov = document.createElement("div"); ov.className = "htour";
-  ov.innerHTML = `<div class="hring" hidden></div><div class="hpet"><div class="hin">${h.svg(96)}</div></div>
+  ov.innerHTML = `<div class="hring" hidden></div><div class="hpet"><div class="hflip"><div class="hin">${h.svg(96)}</div></div></div>
     <div class="hbub"><div class="htx"></div><div class="row" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap">
       <button class="btn sm glassy" data-v title="Голос" ${VOICE_ON ? "" : "hidden"}>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Пропустить</button><button class="btn sm" data-n2 hidden></button><button class="btn sm" data-n>Дальше</button></div></div>`;
   document.body.appendChild(ov);
@@ -2967,7 +3001,7 @@ function helperTour(){
       px = Math.max(4, Math.min(W - P - 4, flip ? r.left - P + 6 : r.right - 6));
       py = r.top > H * 0.5 ? r.top - P - 8 : r.bottom + 8; py = Math.max(8, Math.min(H - P - 8, py)); }
     else ring.hidden = true;
-    petJump(pet, px, py, flip);
+    petJump(pet, px, py, st.sel ? !flip : false);
     const bh = 150, below = py + P + bh + 10 < H;
     Object.assign(bub.style, { left: "12px", right: "12px", top: below ? py + P + 6 + "px" : "", bottom: below ? "" : H - py + 6 + "px" }); };
   ov.querySelector("[data-n]").onclick = () => { const st = steps[i]; if (st?.act) { end(); return st.act[1](); } i++; show(); };
@@ -3007,7 +3041,7 @@ function coachSync(){
   let ov = document.querySelector(".hcoach");
   if (!el) { if (ov) ov.hidden = true; return; }
   if (!ov) { ov = document.createElement("div"); ov.className = "hcoach";
-    ov.innerHTML = `<div class="hring"></div><div class="hpet"><div class="hin">${h.svg(84)}</div></div>
+    ov.innerHTML = `<div class="hring"></div><div class="hpet"><div class="hflip"><div class="hin">${h.svg(84)}</div></div></div>
       <div class="hbub"><span class="tag" hidden>Учебное объявление</span><div class="htx"></div><div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end">
       <button class="btn sm glassy" data-v ${VOICE_ON ? "" : "hidden"}>${helperVoice ? "🔊" : "🔈"}</button><button class="btn sm glassy" data-x>Выйти из обучения</button></div></div>`;
     document.body.appendChild(ov);
@@ -3022,7 +3056,7 @@ function coachSync(){
   const flip = r.left + r.width / 2 > W / 2;
   const px = Math.max(4, Math.min(W - P - 4, flip ? r.left - P + 8 : r.right - 8));
   let py = r.top > H * 0.5 ? r.top - P - 4 : r.bottom + 4; py = Math.max(8, Math.min(H - P - 8, py));
-  petJump(ov.querySelector(".hpet"), px, py, flip);
+  petJump(ov.querySelector(".hpet"), px, py, !flip);
   const low = r.top > H * 0.45;   // пузырь — на другой половине экрана, чтобы не закрывать то, куда нажимать
   Object.assign(bub.style, { left: "12px", right: "12px", top: low ? "calc(12px + env(safe-area-inset-top))" : "", bottom: low ? "" : "calc(84px + env(safe-area-inset-bottom))" });
 }
