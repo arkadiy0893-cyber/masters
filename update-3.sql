@@ -13,7 +13,9 @@ create table if not exists public.listings (
 create index if not exists listings_owner_idx on public.listings(owner_id);
 alter table public.listings enable row level security;
 drop policy if exists "listings are public" on public.listings;
-create policy "listings are public" on public.listings for select to anon, authenticated using (true);
+-- если уже стоят черновики (update-5), публичное правило не возвращаем — иначе черновики снова станут видны всем
+do $$ begin if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'listings' and policyname = 'published listings or own drafts') then
+  create policy "listings are public" on public.listings for select to anon, authenticated using (true); end if; end $$;
 drop policy if exists "own listings insert" on public.listings;
 create policy "own listings insert" on public.listings for insert to authenticated with check (owner_id = auth.uid());
 drop policy if exists "own listings update" on public.listings;
@@ -102,8 +104,9 @@ alter table public.ads enable row level security;
 drop policy if exists "ads are public" on public.ads;
 create policy "ads are public" on public.ads for select to anon, authenticated using (true);
 -- пока оплаты нет — мастер включает рекламу сам (тестовый режим); когда подключим оплату, это правило заменим
-drop policy if exists "own ads insert" on public.ads;
-create policy "own ads insert" on public.ads for insert to authenticated with check (owner_id = auth.uid() and exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid()));
+do $$ begin if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'listings' and column_name = 'published') then
+  drop policy if exists "own ads insert" on public.ads;
+  create policy "own ads insert" on public.ads for insert to authenticated with check (owner_id = auth.uid() and exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid())); end if; end $$;
 drop policy if exists "admin ads" on public.ads;
 create policy "admin ads" on public.ads for all to authenticated using (public.is_admin()) with check (public.is_admin());
 -- кто уже был «в рекламе» — переносим

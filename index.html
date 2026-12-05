@@ -301,6 +301,9 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .lrow .ptags .chip{font-size:12px;padding:4px 10px}
 .lpubd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:6px;font-size:13px;color:#2f7d4f;font-weight:600}.lpubd i{width:8px;height:8px;border-radius:50%;background:#2fb35f;display:inline-block}.lpubd .linkback{font-size:13px;padding:0;margin:0}
 .ldraftd{color:var(--muted,#888)}.ldraftd i{background:#b9b2aa}
+.dbf{padding:12px 14px;margin-bottom:8px}.dbf.ok b{color:#2f7d4f}.dbf.bad b{color:#b3412e}.dbf ul{margin:6px 0 6px 18px;padding:0}.dbf code{font-size:12px}
+.dbsql{white-space:pre-wrap;word-break:break-word;font-size:12px;background:rgba(0,0,0,.06);padding:8px 10px;border-radius:8px;margin:6px 0}
+.dbsum{padding:12px 14px;margin-bottom:10px}.dbsum.ok b{color:#2f7d4f}.dbsum.bad b{color:#b3412e}
 .lad{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px}
 .pmap{height:280px;margin:6px 0 10px;border:1px solid var(--glass-border);overflow:hidden;background:var(--glass)}
 .lact,.lconf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
@@ -1306,6 +1309,7 @@ async function restoreHere(){
     if (kind === "order") { go("orders"); viewOrder(arg); return true; }
     if (kind === "blocks") { viewBlocks(); return true; }
     if (kind === "admin") { viewAdmin(); return true; }
+    if (kind === "dbcheck") { viewDbCheck(); return true; }
     if (kind === "mylist" || kind === "promo") { viewMyListings(); return true; }
     if (kind === "post") { let d = null; try { d = JSON.parse(sessionStorage.getItem("mr_post") || "null"); } catch(e){}
       if (!d || (arg !== "start" && arg !== "sphere" && !d.cat)) { go("mine"); return true; }
@@ -3867,14 +3871,68 @@ function arrangeButtons(slides, i, done){
   ov.querySelector("#bok").onclick = () => { Object.values(pos).forEach(p => { p.x = +(+p.x).toFixed(1); p.y = +(+p.y).toFixed(1); }); sl.bpos = pos; ov.remove(); done(); };
 }
 /* кабинет администратора: найти человека и поменять ему лимит фото работ */
+/* ---------- Проверка базы: что из SQL-файлов уже выполнено в Supabase ----------
+   Список нужного собран из файлов *.sql (таблицы, колонки, функции, правила доступа, триггеры, хранилище). */
+const DB_NEED = [["table","profiles","tables.sql",null],["table","services","tables.sql",null],["table","orders","tables.sql",null],["table","messages","tables.sql",null],["func","handle_new_user","update-1.sql",null],["policy","profiles:profiles insert","tables.sql",null],["policy","profiles:profiles update","tables.sql",null],["policy","services:services write","tables.sql",null],["policy","orders:orders read","tables.sql",null],["policy","orders:orders create","tables.sql",null],["policy","orders:orders update","tables.sql",null],["policy","messages:messages read","tables.sql",null],["policy","messages:messages send","tables.sql",null],["trigger","on_auth_user_created","tables.sql",null],["table","works","update-1.sql",null],["table","stories","update-1.sql",null],["col","profiles.specialty","update-1.sql","alter table public.profiles add column if not exists specialty text;"],["col","profiles.bio","update-1.sql","alter table public.profiles add column if not exists bio text;"],["col","profiles.avatar_url","update-1.sql","alter table public.profiles add column if not exists avatar_url text;"],["col","profiles.cover_url","update-1.sql","alter table public.profiles add column if not exists cover_url text;"],["col","profiles.theme","update-1.sql","alter table public.profiles add column if not exists theme text not null default 'warm';"],["col","profiles.show_prices","update-1.sql","alter table public.profiles add column if not exists show_prices boolean not null default false;"],["col","profiles.design","update-1.sql","alter table public.profiles add column if not exists design jsonb;"],["col","profiles.slides","update-1.sql","alter table public.profiles add column if not exists slides jsonb;"],["col","profiles.category","update-1.sql","alter table public.profiles add column if not exists category text;"],["col","profiles.promoted_until","update-1.sql","alter table public.profiles add column if not exists promoted_until timestamptz;"],["col","profiles.rating","update-1.sql","alter table public.profiles add column if not exists rating numeric(3,1);"],["policy","objects:media read","update-1.sql",null],["policy","objects:media upload own","update-1.sql",null],["policy","objects:media update own","update-1.sql",null],["policy","objects:media delete own","update-1.sql",null],["policy","works:works write","update-1.sql",null],["policy","stories:stories write","update-1.sql",null],["bucket","media","update-1.sql",null],["policy","profiles:guests see masters","update-2.sql",null],["policy","services:guests see services","update-2.sql",null],["policy","works:guests see works","update-2.sql",null],["policy","stories:guests see stories","update-2.sql",null],["table","listings","update-3.sql",null],["table","ads","update-3.sql",null],["table","contacts","update-3.sql",null],["col","messages.audio_url","update-3.sql","alter table public.messages add column if not exists audio_url text;"],["col","messages.image_url","update-3.sql","alter table public.messages add column if not exists image_url text;"],["col","profiles.photo_limit","update-3.sql","alter table public.profiles add column if not exists photo_limit int not null default 50;"],["col","profiles.is_admin","update-3.sql","alter table public.profiles add column if not exists is_admin boolean not null default false;"],["col","listings.description","update-3.sql","alter table public.listings add column if not exists description text;"],["col","listings.price","update-3.sql","alter table public.listings add column if not exists price int;"],["col","listings.price_from","update-3.sql","alter table public.listings add column if not exists price_from boolean not null default false;"],["col","listings.photos","update-3.sql","alter table public.listings add column if not exists photos text[] not null default '{}';"],["col","profiles.verified","update-3.sql","alter table public.profiles add column if not exists verified boolean not null default false;"],["col","listings.details","update-3.sql","alter table public.listings add column if not exists details jsonb not null default '{}'::jsonb;"],["func","works_limit","update-3.sql",null],["func","is_admin","update-3.sql",null],["func","guard_admin_fields","update-3.sql",null],["policy","listings:own listings insert","update-3.sql",null],["policy","listings:own listings update","update-3.sql",null],["policy","listings:own listings delete","update-3.sql",null],["policy","profiles:admin updates profiles","update-3.sql",null],["policy","ads:ads are public","update-3.sql",null],["policy","ads:own ads insert","update-5.sql",null],["policy","ads:admin ads","update-3.sql",null],["policy","contacts:contacts for signed in","update-3.sql",null],["policy","contacts:own contacts insert","update-3.sql",null],["policy","contacts:own contacts update","update-3.sql",null],["trigger","works_limit","update-3.sql",null],["trigger","guard_admin_fields","update-3.sql",null],["col","listings.published","update-5.sql","alter table public.listings add column if not exists published boolean not null default true;"],["func","tag_pairs","update-5.sql",null],["func","learned_tags","update-5.sql",null],["func","db_checks","check.sql",null],["policy","listings:published listings or own drafts","update-5.sql",null]];
+const DB_FILES = ["check.sql", "tables.sql", "update-1.sql", "update-2.sql", "update-3.sql", "update-4.sql", "update-5.sql"];
+const DB_KIND = { table: "таблица", col: "колонка", func: "функция", policy: "правило доступа", trigger: "триггер", bucket: "хранилище фото" };
+async function viewDbCheck(){
+  if (!me) return needLogin("Чтобы проверить базу, войдите.");
+  remember("dbcheck", () => viewDbCheck()); tabs.hidden = false; stopChat(); closeSheet(); app.classList.remove("bleed"); window.scrollTo(0, 0); setTab("profile");
+  const head = `<button class="linkback" id="dback">← Назад</button><h1>Проверка базы</h1>
+    <p class="muted" style="margin:0 0 12px">Сайт сверяет базу в Supabase со всеми SQL-файлами и показывает, что пропущено и что выполнить.</p>`;
+  app.innerHTML = head + `<p class="muted">Проверяю…</p>`;
+  const bind = () => { app.querySelector("#dback").onclick = () => goBack(() => openMyPage()); const r = app.querySelector("#drerun"); if (r) r.onclick = () => viewDbCheck(); };
+  bind();
+  const R = sb.rpc ? await sb.rpc("db_checks") : { error: true }, got = R.error ? null : R.data;
+  const has = {};
+  if (got) {
+    const cols = new Set(got.columns || []), fns = new Set(got.functions || []), pol = new Set(got.policies || []), trg = new Set(got.triggers || []), bk = new Set(got.buckets || []);
+    for (const [k, n] of DB_NEED) has[k + n] = k === "col" ? cols.has(n) : k === "table" ? [...cols].some(c => c.startsWith(n + ".")) : k === "func" ? fns.has(n)
+      : k === "policy" ? pol.has(n) : k === "trigger" ? trg.has(n) : bk.has(n);
+    has.publicDrafts = pol.has("listings:listings are public");
+  } else {   // check.sql ещё не выполнен — проверяем, что можно, обычными запросами
+    await Promise.all(DB_NEED.map(async ([k, n]) => {
+      if (k === "col") { const [t, c] = n.split("."); const { error } = await sb.from(t).select(c).limit(1); has[k + n] = !error; }
+      else if (k === "table") { const { error } = await sb.from(n).select("*").limit(1); has[k + n] = !error; }
+      else if (k === "func" && (n === "tag_pairs" || n === "learned_tags")) { const { error } = sb.rpc ? await sb.rpc(n) : { error: true }; has[k + n] = !error; }
+      else if (k === "func" && n === "db_checks") has[k + n] = false;
+      else if (k === "bucket") { const { error } = await sb.storage.from(n).list(me.id, { limit: 1 }); has[k + n] = !error; }
+      else has[k + n] = null; }));   // правила и триггеры без check.sql не увидеть
+  }
+  const copyBtn = id => `<button class="btn sm glassy" data-copy="${id}">Скопировать</button>`;
+  let bad = 0, unknown = 0, blocks = [];
+  if (has.publicDrafts) { bad++; blocks.push(`<div class="card glass dbf bad"><b>⚠ Черновики объявлений видны всем</b><p class="muted">Стоит старое правило «listings are public». Выполните файл <b>update-5.sql</b> целиком.</p></div>`); }
+  for (const f of DB_FILES) {
+    const items = DB_NEED.filter(x => x[2] === f); if (!items.length) continue;
+    const miss = items.filter(x => has[x[0] + x[1]] === false), unk = items.filter(x => has[x[0] + x[1]] == null);
+    bad += miss.length; unknown += unk.length;
+    const link = `<a href="https://github.com/arkadiy0893-cyber/masters/blob/main/${f}" target="_blank" rel="noopener">${f}</a>`;
+    if (!miss.length) { blocks.push(`<div class="card glass dbf ${unk.length ? "" : "ok"}"><b>${unk.length ? "◌" : "✓"} ${link}</b> <span class="muted">${unk.length ? `проверено ${items.length - unk.length} из ${items.length}, остальное увижу после check.sql` : "всё на месте"}</span></div>`); continue; }
+    const onlyCols = miss.every(x => x[0] === "col"), sql = miss.map(x => x[3]).join("\n");
+    blocks.push(`<div class="card glass dbf bad"><b>✗ ${link}</b> <span class="muted">не хватает ${miss.length} из ${items.length}</span>
+      <ul>${miss.map(x => `<li>${DB_KIND[x[0]]} <code>${esc(x[1])}</code></li>`).join("")}</ul>
+      ${f === "check.sql" ? `<p>Выполните <b>check.sql</b> — после этого проверка увидит всё, включая правила доступа.</p>`
+        : onlyCols ? `<p>Выполните эти строки:</p><pre class="dbsql" id="sql-${f}">${esc(sql)}</pre>${copyBtn("sql-" + f)}`
+        : ["tables.sql", "update-1.sql", "update-2.sql"].includes(f) ? `<p>Этот файл нельзя просто запустить ещё раз. Напишите мне, что здесь пропущено, — подготовлю нужный кусок.</p>`
+        : `<p>Выполните файл <b>${f}</b> целиком — его можно запускать повторно, лишнего он не сделает.</p>`}</div>`);
+  }
+  app.innerHTML = head + `<div class="card glass dbsum ${bad ? "bad" : "ok"}"><b>${bad ? `Пропущено: ${bad}` : unknown ? "Пропусков не найдено" : "Всё выполнено ✓"}</b>${unknown && !bad ? `<span class="muted"> · часть правил проверю после check.sql</span>` : ""}</div>`
+    + blocks.join("") + `<p class="muted" style="font-size:13px">Supabase → SQL Editor → New query → вставить → Run. Потом нажмите «Проверить снова».</p><button class="btn" id="drerun">Проверить снова</button>`;
+  bind();
+  app.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { const t = app.querySelector("#" + CSS.escape(b.dataset.copy)).textContent;
+    Promise.resolve(navigator.clipboard?.writeText(t)).then(() => { b.textContent = "Скопировано ✓"; }).catch(() => { const r = document.createRange(); r.selectNodeContents(app.querySelector("#" + CSS.escape(b.dataset.copy))); getSelection().removeAllRanges(); getSelection().addRange(r); }); });
+}
 async function viewAdmin(){
   if (!profile?.is_admin) return openMyPage();
   remember("admin", () => viewAdmin()); tabs.hidden = false; stopChat(); closeSheet(); app.classList.remove("bleed"); window.scrollTo(0, 0); setTab("profile");
   app.innerHTML = `<button class="linkback" id="aback">← Назад</button><h1>Кабинет администратора</h1>
+    <button class="card glass rowlink" id="toDbCheck" style="width:100%;text-align:left;margin-bottom:12px"><span><b>Проверка базы</b><span class="muted"> · все ли SQL-строки выполнены в Supabase</span></span></button>
     <p class="muted" style="margin:0 0 12px">Обычный лимит — ${WORK_LIMIT} фото работ. Тем, кого вы приглашаете, можно поставить больше.</p>
     <input id="aq" placeholder="Найти по имени или городу" autocomplete="off" style="margin-bottom:12px">
     <div id="alist"><p class="muted">Загрузка…</p></div>`;
   app.querySelector("#aback").onclick = () => goBack(() => openMyPage());
+  app.querySelector("#toDbCheck").onclick = () => viewDbCheck();
   const [{ data: ps, error }, { data: ws }] = await Promise.all([
     sb.from("profiles").select("*").order("display_name"),
     sb.from("works").select("master_id")]);
@@ -4447,7 +4505,7 @@ sb.auth.onAuthStateChange((_e, session) => {
     await loadProfile();
     const back = afterLogin; afterLogin = null;
     const h = location.hash.match(/^#m-(.+)$/), mid = back?.master || h?.[1];
-    if (mid) openFromHash(mid); else if (back || !(await restoreHere())) go("masters");
+    if (location.hash === "#check") viewDbCheck(); else if (mid) openFromHash(mid); else if (back || !(await restoreHere())) go("masters");
   }, 0);
 });
 </script>
