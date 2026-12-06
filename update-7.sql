@@ -2,14 +2,14 @@
 -- Сюда дописываются новые SQL-строки, пока Аркадий не скажет «закидываем пакет».
 
 -- Оценки друг друга после визита (6 декабря).
--- Оценка: по каждому пункту от -2 (плохо, красный) до +2 (отлично, зелёный), плюс текст по желанию.
+-- Оценка: по каждому пункту от -5 (плохо, красный) через 0 (жёлтый) до +5 (отлично, зелёный), плюс текст по желанию.
 create table if not exists public.reviews (
   id bigserial primary key,
   order_id bigint not null references public.orders(id) on delete cascade,
   author_id uuid not null references public.profiles(id) on delete cascade,
   target_id uuid not null references public.profiles(id) on delete cascade,
   target_role text not null check (target_role in ('master', 'client')),
-  scores jsonb not null default '{}'::jsonb,
+  scores jsonb not null default '{}'::jsonb,   -- {"quality": 4, "polite": 5, …}, каждое от -5 до 5
   body text check (body is null or length(body) <= 1000),
   created_at timestamptz not null default now(),
   unique (order_id, author_id));
@@ -46,7 +46,7 @@ language sql stable security definer set search_path = public as $$
     select target_id as author_id, avg(v) as pol from s where crit = 'polite' group by target_id),
   adj as (
     select s.crit, s.id,
-           least(2, greatest(-2, case when a.n >= 5 then s.v - 0.5 * (a.mu - g.mu) else s.v end)) as v,   -- снимаем половину привычного перекоса автора
+           least(5, greatest(-5, case when a.n >= 5 then s.v - 0.5 * (a.mu - g.mu) else s.v end)) as v,   -- снимаем половину привычного перекоса автора
            case when t.pol is not null and t.pol < 0 then greatest(0.5, 1 + t.pol / 4) else 1 end as w
       from s join a using (author_id) cross join g left join temper t using (author_id)
      where s.target_id = p),
@@ -57,12 +57,12 @@ $$;
 revoke all on function public.person_rating(uuid) from public;
 grant execute on function public.person_rating(uuid) to anon, authenticated;
 
--- После каждой оценки пересчитываем рейтинг мастера в профиле (шкала смайлика: от -5 до +5).
+-- После каждой оценки пересчитываем рейтинг мастера в профиле (та же шкала: от -5 до +5).
 create or replace function public.reviews_rerate() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if new.target_role = 'master' then
     perform set_config('app.rerate', '1', true);
-    update public.profiles set rating = (select round(max(overall) * 2.5, 1) from public.person_rating(new.target_id)) where id = new.target_id;
+    update public.profiles set rating = (select round(max(overall), 1) from public.person_rating(new.target_id)) where id = new.target_id;
   end if;
   return new;
 end $$;

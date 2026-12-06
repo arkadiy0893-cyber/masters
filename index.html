@@ -326,8 +326,8 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .ceq{border-top:1px solid var(--glass-border);padding-top:8px;margin-top:8px}.ceq:first-of-type{border-top:0;margin-top:0;padding-top:0}
 .ctotal .crow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}.ctotal .crow span{min-width:0}
 .ctotal .tot{border-top:1px solid var(--glass-border);margin-top:6px;padding-top:8px;font-size:18px}
-.rrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--glass-border)}.rrow>span:first-child{font-size:14px;min-width:0}
-.rpick{display:flex;gap:2px}.rpick button{background:none;border:2px solid transparent;border-radius:50%;padding:1px;cursor:pointer;opacity:.45;line-height:0}.rpick button.on{opacity:1;border-color:var(--text)}
+.rrow{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--glass-border);position:relative}.rrow>span:first-child{font-size:14px;min-width:0}.rval{position:absolute;right:0;top:8px;font-size:13px;font-weight:700}
+.rpick{display:flex;justify-content:space-between;gap:0;max-width:380px}.rpick button{background:none;border:2px solid transparent;border-radius:50%;padding:1px;cursor:pointer;opacity:.45;line-height:0}.rpick button.on{opacity:1;border-color:var(--text)}
 .revcard{margin-top:12px}.rev{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--glass-border)}.rev p{margin:4px 0 0}
 .rsum{display:flex;align-items:center;gap:8px;margin-bottom:6px}.rcrits{display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:8px}.rcrit{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .lad{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px}
@@ -2896,7 +2896,7 @@ function viewCalc(back){
 }
 
 /* ---------- Оценки друг друга после визита ----------
-   По каждому пункту смайлик от -2 (красный) до +2 (зелёный). Рейтинг с поправкой на характер оценивающего считает база (person_rating). */
+   По каждому пункту смайлик от -5 (красный) через 0 (жёлтый) до +5 (зелёный). Рейтинг с поправкой на характер оценивающего считает база (person_rating). */
 const CRIT_MASTER = [["quality", "Качество работы"], ["polite", "Вежливость"], ["time", "Пришёл и начал вовремя"], ["clean", "Чистота и аккуратность"], ["price", "Цена как договаривались"]];
 const CRIT_CLIENT = [["polite", "Вежливость"], ["care", "Бережно относился к работе мастера"], ["clear", "Понятно объяснил задачу"]];
 const CRIT_NAME = Object.fromEntries([...CRIT_MASTER, ...CRIT_CLIENT]);
@@ -2905,15 +2905,15 @@ async function personRating(id){
   if (!sb.rpc) return null; const r = await sb.rpc("person_rating", { p: id }); if (r.error || !r.data?.length) return null;
   return { overall: +r.data[0].overall, total: r.data[0].total, crit: Object.fromEntries(r.data.map(x => [x.crit, +x.score])) };
 }
-const ratingLine = (pr, list) => !pr ? "" : list.filter(([k]) => pr.crit[k] != null).map(([k, t]) => `<span class="rcrit">${smiley(pr.crit[k] * 2.5, 16)} ${esc(t)}</span>`).join("");
+const ratingLine = (pr, list) => !pr ? "" : list.filter(([k]) => pr.crit[k] != null).map(([k, t]) => `<span class="rcrit">${smiley(pr.crit[k], 16)} ${esc(t)}</span>`).join("");
 async function fillReviews(masterId){
   const box = document.querySelector(`[data-revs="${CSS.escape(masterId)}"]`); if (!box) return;
   const [R, pr] = await Promise.all([sb.from("reviews").select("*").eq("target_id", masterId).eq("target_role", "master").order("created_at", { ascending: false }).limit(30), personRating(masterId)]);
   if (R.error || !(R.data || []).length) return;
   const ids = [...new Set(R.data.map(x => x.author_id))], { data: au } = await sb.from("profiles").select("id, display_name").in("id", ids);
   const nm = Object.fromEntries((au || []).map(x => [x.id, x.display_name]));
-  box.innerHTML = (pr ? `<div class="rsum">${smiley(pr.overall * 2.5, 28)}<b>${pr.total} ${pr.total % 10 === 1 && pr.total % 100 !== 11 ? "оценка" : [2, 3, 4].includes(pr.total % 10) && ![12, 13, 14].includes(pr.total % 100) ? "оценки" : "оценок"}</b></div><div class="rcrits">${ratingLine(pr, CRIT_MASTER)}</div>` : "")
-    + R.data.map(r => `<div class="rev">${smiley(avgScore(r.scores) * 2.5, 22)}<div><b>${esc(nm[r.author_id] || "Клиент")}</b> <span class="muted">${new Date(r.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}</span>${r.body ? `<p>${esc(r.body)}</p>` : ""}</div></div>`).join("");
+  box.innerHTML = (pr ? `<div class="rsum">${smiley(pr.overall, 28)}<b>${pr.total} ${pr.total % 10 === 1 && pr.total % 100 !== 11 ? "оценка" : [2, 3, 4].includes(pr.total % 10) && ![12, 13, 14].includes(pr.total % 100) ? "оценки" : "оценок"}</b></div><div class="rcrits">${ratingLine(pr, CRIT_MASTER)}</div>` : "")
+    + R.data.map(r => `<div class="rev">${smiley(avgScore(r.scores), 22)}<div><b>${esc(nm[r.author_id] || "Клиент")}</b> <span class="muted">${new Date(r.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}</span>${r.body ? `<p>${esc(r.body)}</p>` : ""}</div></div>`).join("");
 }
 // карточка «Оцените» в записи после визита
 async function reviewCard(o, box){
@@ -2923,12 +2923,12 @@ async function reviewCard(o, box){
   const mine = (R.data || []).find(r => r.author_id === me.id), theirs = (R.data || []).find(r => r.author_id === target);
   if (mine) {
     box.innerHTML = `<div class="muted" style="font-size:13px">✓ Вы оценили ${iAmMaster ? "клиента" : "мастера"}${theirs ? "" : ". Оценку о вас покажем, когда её поставят."}</div>`
-      + (theirs ? `<div class="rev" style="margin-top:8px">${smiley(avgScore(theirs.scores) * 2.5, 22)}<div><b>Вас оценили:</b> ${Object.entries(theirs.scores || {}).map(([k, v]) => `<span class="rcrit">${smiley(v * 2.5, 14)} ${esc(CRIT_NAME[k] || k)}</span>`).join("")}${theirs.body ? `<p>${esc(theirs.body)}</p>` : ""}</div></div>` : "");
+      + (theirs ? `<div class="rev" style="margin-top:8px">${smiley(avgScore(theirs.scores), 22)}<div><b>Вас оценили:</b> ${Object.entries(theirs.scores || {}).map(([k, v]) => `<span class="rcrit">${smiley(v, 14)} ${esc(CRIT_NAME[k] || k)}</span>`).join("")}${theirs.body ? `<p>${esc(theirs.body)}</p>` : ""}</div></div>` : "");
     return; }
   const sc = {};
   const draw = () => {
     box.innerHTML = `<h3 style="margin:0 0 4px">Оцените ${iAmMaster ? "клиента" : "мастера"}</h3><p class="muted" style="font-size:13px;margin:0 0 6px">Можно отметить не всё. ${iAmMaster ? "" : "Ваша оценка станет видна мастеру, когда он тоже вас оценит."}</p>
-      ${list.map(([k, t]) => `<div class="rrow"><span>${esc(t)}</span><span class="rpick">${[-2, -1, 0, 1, 2].map(v => `<button type="button" class="${sc[k] === v ? "on" : ""}" data-rk="${k}" data-rv="${v}" aria-label="${esc(t)}: ${v}">${smiley(v * 2.5, 26)}</button>`).join("")}</span></div>`).join("")}
+      ${list.map(([k, t]) => `<div class="rrow"><span>${esc(t)}</span><span class="rpick">${[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(v => `<button type="button" class="${sc[k] === v ? "on" : ""}" data-rk="${k}" data-rv="${v}" aria-label="${esc(t)}: ${v}">${smiley(v, 24)}</button>`).join("")}</span>${sc[k] != null ? `<span class="rval">${sc[k] > 0 ? "+" : ""}${sc[k]}</span>` : ""}</div>`).join("")}
       <textarea id="rbody" maxlength="1000" placeholder="Пара слов — по желанию"></textarea>
       <button class="btn" id="rsend" style="margin-top:8px" ${Object.keys(sc).length ? "" : "disabled"}>Отправить оценку</button><div class="err" id="rerr"></div>`;
     box.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const body = box.querySelector("#rbody").value; sc[b.dataset.rk] = +b.dataset.rv; draw(); box.querySelector("#rbody").value = body; });
