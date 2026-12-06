@@ -3487,6 +3487,18 @@ async function bootMyTags(){   // один раз: свои варианты и�
   for (const l of data || []) await rememberMyTags((l.tags || []).filter(t => !inIndex(t)), l.category, l.sub);
   if (app.querySelector("#ptag")) { const y = window.scrollY; viewPost("tags"); window.scrollTo(0, y); }
 }
+// «С этим часто берут» не перестраивается при каждом нажатии: выбранный тег уходит наверх в «Выбрано»,
+// на его место встаёт один новый связанный, остальные стоят где стояли; прочие новые — в конец списка
+let REL_SHOWN = { key: "", list: [] };
+function stableRel(sel, pop){
+  const key = [post.cat, post.sub, post.editId].join("|");
+  const fresh = relatedTags(sel).filter(t => !pop.includes(t) && !sel.includes(t));
+  if (REL_SHOWN.key !== key) { REL_SHOWN = { key, list: fresh.slice(0, 24) }; return REL_SHOWN.list; }
+  const cand = fresh.filter(t => !REL_SHOWN.list.includes(t)), out = [];
+  for (const t of REL_SHOWN.list) { if (sel.includes(t)) { const n = cand.shift(); if (n) out.push(n); } else out.push(t); }
+  while (out.length < 24 && cand.length) out.push(cand.shift());
+  REL_SHOWN.list = out; return out;
+}
 function relatedTags(sel){
   const score = new Map(), order = [];
   const add = (x, w) => { if (sel.includes(x)) return; if (!score.has(x)) order.push(x); score.set(x, (score.get(x) || 0) + w); };
@@ -3565,7 +3577,7 @@ function viewPost(step = "start"){
           + (() => { const tt = toolTags().filter(t => all.includes(t) && !post.tags.includes(t) && !pop.includes(t));
               return tt.length ? `<div class="psec">По вашим инструментам</div><div class="ptags">${tt.map(chip).join("")}</div>` : ""; })()
           + (() => { const mt = myTags().filter(t => all.includes(t) && !pop.includes(t) && !post.tags.includes(t)); return mt.length ? `<div class="psec">Ваши варианты</div><div class="ptags">${mt.map(chip).join("")}</div>` : ""; })()
-          + (() => { const rel = relatedTags(post.tags).filter(t => !pop.includes(t)); return rel.length ? `<div class="psec">С этим часто берут</div><div class="ptags" id="prel">${rel.map(chip).join("")}</div>` : ""; })()
+          + (() => { const rel = stableRel(post.tags, pop); return rel.length ? `<div class="psec">С этим часто берут</div><div class="ptags" id="prel">${rel.map(chip).join("")}</div>` : ""; })()
           + `<div class="psec">Все по алфавиту</div><div class="sfind"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pfind" placeholder="Начните вводить: например, ${esc((pop[0] || all[0] || "").toLowerCase())}" autocomplete="off"></div>`
           + `<div class="ptags" id="palpha" ${pop.length ? "hidden" : ""}>${all.filter(t => !pop.length || !post.tags.includes(t)).map(chip).join("")}</div>`; })()}
       <div class="row" style="gap:8px;margin:14px 0"><input id="ptag" placeholder="Свой вариант" maxlength="40" style="flex:1;margin:0"><button class="btn sm glassy" id="paddtag">Добавить</button></div>
