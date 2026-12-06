@@ -2926,14 +2926,14 @@ async function reviewCard(o, box){
     box.innerHTML = `<div class="muted" style="font-size:13px">✓ Вы оценили ${iAmMaster ? "клиента" : "мастера"}${theirs ? "" : ". Оценку о вас покажем, когда её поставят."}</div>`
       + (theirs ? `<div class="rev" style="margin-top:8px">${smiley(avgScore(theirs.scores) * 5, 22)}<div><b>Вас оценили:</b> ${Object.entries(theirs.scores || {}).map(([k, v]) => `<span class="rcrit ${v > 0 ? "pl" : "mi"}">${v > 0 ? "＋" : "−"} ${esc(CRIT_NAME[k] || k)}</span>`).join("")}${theirs.body ? `<p>${esc(theirs.body)}</p>` : ""}</div></div>` : "");
     return; }
-  const sc = {};
+  const sc = Object.fromEntries(list.filter(([k]) => k !== "punct").map(([k]) => [k, 1]));   // всё, что не минус, — плюс
   const draw = () => {
-    box.innerHTML = `<h3 style="margin:0 0 4px">Оцените ${iAmMaster ? "клиента" : "мастера"}</h3><p class="muted" style="font-size:13px;margin:0 0 6px">По каждому пункту — «плюс» или «минус», можно отметить не всё. ${iAmMaster ? "Пунктуальность клиента считается сама по вашим отметкам." : "Ваша оценка станет видна мастеру, когда он тоже вас оценит."}</p>
+    box.innerHTML = `<h3 style="margin:0 0 4px">Оцените ${iAmMaster ? "клиента" : "мастера"}</h3><p class="muted" style="font-size:13px;margin:0 0 6px">Всё стоит на «плюсе» — поставьте «минус» там, где было плохо. ${iAmMaster ? "Пунктуальность клиента считается сама по вашим отметкам." : "Ваша оценка станет видна мастеру, когда он тоже вас оценит."}</p>
       ${list.filter(([k]) => k !== "punct").map(([k, t]) => `<div class="rrow"><span>${esc(t)}</span><span class="rpm"><button type="button" class="pl ${sc[k] === 1 ? "on" : ""}" data-rk="${k}" data-rv="1" aria-label="${esc(t)}: плюс">＋</button><button type="button" class="mi ${sc[k] === -1 ? "on" : ""}" data-rk="${k}" data-rv="-1" aria-label="${esc(t)}: минус">−</button></span></div>`).join("")}
       <textarea id="rbody" maxlength="1000" placeholder="Пара слов — по желанию"></textarea>
-      <button class="btn" id="rsend" style="margin-top:8px" ${Object.keys(sc).length ? "" : "disabled"}>Отправить оценку</button><div class="err" id="rerr"></div>`;
+      <button class="btn" id="rsend" style="margin-top:8px">Отправить оценку</button><p class="muted" style="font-size:12px;margin:6px 0 0">Если не оценить, визит засчитается как «всё хорошо».</p><div class="err" id="rerr"></div>`;
     box.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const body = box.querySelector("#rbody").value, k = b.dataset.rk, v = +b.dataset.rv;
-      if (sc[k] === v) delete sc[k]; else sc[k] = v; draw(); box.querySelector("#rbody").value = body; });   // повторное нажатие — снять
+      sc[k] = v; draw(); box.querySelector("#rbody").value = body; });
     box.querySelector("#rsend").onclick = async () => { const btn = box.querySelector("#rsend"); btn.disabled = true;
       const { error } = await sb.from("reviews").insert({ order_id: o.id, author_id: me.id, target_id: target, target_role: iAmMaster ? "client" : "master", scores: sc, body: box.querySelector("#rbody").value.trim() || null });
       if (error) { btn.disabled = false; return showErr(box.querySelector("#rerr"), error); }
