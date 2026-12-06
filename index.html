@@ -2618,6 +2618,15 @@ async function openDeal(masterId, text){
   const m = await sb.from("messages").insert({ order_id: o.id, sender_id: me.id, body: text }); if (m.error) throw m.error;
   return o.id;
 }
+// «Заказать» / «Написать» в объявлении: сразу открыть переписку с мастером (свою, если уже есть), с готовым текстом в поле ввода
+async function openChatWith(masterId, draft){
+  if (!me) return needLogin("Чтобы написать мастеру, войдите.");
+  const ex = await sb.from("orders").select("id, scheduled_at, service_id, status").eq("client_id", me.id).eq("master_id", masterId);
+  let o = (ex.data || []).filter(x => !x.scheduled_at && !x.service_id && x.status === "new").pop();
+  if (!o) { const r = await sb.from("orders").insert({ client_id: me.id, master_id: masterId, service_id: null, note: "Консультация" }).select().single(); if (r.error) return alert(r.error.message); o = r.data; }
+  await viewOrder(o.id);
+  const t = app.querySelector("#text"); if (t && draft) { t.value = draft; t.dispatchEvent(new Event("input", { bubbles: true })); t.focus(); }
+}
 function viewBook(master, service){
   remember("book:" + master.id + ":" + service.id, () => viewBook(master, service));
   app.classList.remove("bleed"); window.scrollTo(0,0);
@@ -2789,7 +2798,8 @@ async function viewSchedule(hl){
   const chats = (allO || []).filter(o => !isBooking(o) && o.status === "new" && o.client_id !== me.id);
   const lastAt = {}; if (chats.length) { const { data: ms } = await sb.from("messages").select("order_id, body, created_at").in("order_id", chats.map(o => o.id)).order("created_at");
     (ms || []).forEach(m => lastAt[m.order_id] = m); }
-  const deals = chats.filter(o => { const t = new Date(lastAt[o.id]?.created_at || o.created_at).getTime();
+  const deals = chats.filter(o => { if (!lastAt[o.id]) return false;   // клиент открыл чат, но ничего не написал — не сделка
+    const t = new Date(lastAt[o.id].created_at).getTime();
     const booked = (allO || []).some(x => x.client_id === o.client_id && isBooking(x) && new Date(x.created_at) >= new Date(o.created_at));
     return !booked && Date.now() - t < 7 * 864e5; });
   app.innerHTML = head
@@ -4525,11 +4535,14 @@ function viewListing(lid){
   gal.addEventListener("scroll", () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, n) => d.classList.toggle("on", n === k)); }, { passive: true });
   gal.querySelectorAll("img").forEach(im => im.onclick = () => workViewer(P.map((u, k) => ({ id: "lp" + k, image_url: u })), +im.dataset.k, it.theme || "warm"));
   const open = sh => { viewMaster(it.id).then(() => { const b = app.querySelector(`[data-sheet="${sh}"]`) || (sh === "book" ? app.querySelector("#book") : null); if (b) b.click(); }); };
-  const bk = app.querySelector("#lvbook"); if (bk) bk.onclick = () => open("book");
+  const bk = app.querySelector("#lvbook"); if (bk) bk.onclick = async () => { bk.disabled = true;
+    // постоянный клиент сам выбирает окно; остальные — сразу в переписку с мастером
+    if (me && await isTrusted(it.id)) return open("book");
+    openChatWith(it.id, `Здравствуйте! Хочу ${bookVerb(catOf(it)).want}: ${it.specialty || "по вашему объявлению"}. Когда у вас есть время?`); };
   const ed = app.querySelector("#lvedit"); if (ed) ed.onclick = async () => { ed.disabled = true;
     const { data, error } = await sb.from("listings").select("*").eq("id", lid).single(); if (error || !data) { ed.disabled = false; return alert(error?.message || "Не нашёл объявление"); } editListing(data); };
   const mn = app.querySelector("#lvmine"); if (mn) mn.onclick = () => viewMyListings();
-  const ms = app.querySelector("#lvmsg"); if (ms) ms.onclick = () => open("consult");
+  const ms = app.querySelector("#lvmsg"); if (ms) ms.onclick = () => openChatWith(it.id, `Здравствуйте! Вопрос по объявлению «${it.specialty || ""}»: `);
 }
 /* «Мои объявления»: у каждого своё фото, название и разделы */
 // Открыть своё объявление на редактирование (из «Моих объявлений» или со страницы объявления)
