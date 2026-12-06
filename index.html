@@ -486,7 +486,9 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .upring{width:20px;height:20px;border-radius:50%;background:conic-gradient(currentColor calc(var(--p)*1%), rgba(128,128,128,.35) 0);-webkit-mask:radial-gradient(circle,transparent 6px,#000 7px);mask:radial-gradient(circle,transparent 6px,#000 7px)}
 .nbadge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;line-height:1;vertical-align:middle}
 .thumb{flex:none;width:56px;height:56px;border-radius:16px;object-fit:cover}
-.chat{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 250px);min-height:320px;overflow-y:auto;padding:4px 0}   /* переписка почти во весь экран */
+.chat{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 250px);min-height:320px;overflow-y:auto;padding:4px 0}
+#chatcard.recmode .qchips{display:none}
+#chatcard.recmode .chat{height:calc(100dvh - 330px);min-height:220px}   /* переписка почти во весь экран */
 .recprev{margin-top:10px}.recprev audio{width:100%}
 .msg{max-width:80%;padding:9px 13px;border-radius:18px;background:var(--glass-strong);border:1px solid var(--glass-border)}
 .msg.mine{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-color:transparent}
@@ -3342,7 +3344,11 @@ async function viewOrder(id){
   /* голосовое: микрофон — запись; «Стоп» — можно прослушать и решить: отправить, удалить или записать заново */
   const bar = app.querySelector("#recbar"), comp = app.querySelector("#composer"), tm = app.querySelector("#rectime"), prev = app.querySelector("#recprev"), au = app.querySelector("#recaudio");
   let rec = null, chunks = [], t0 = 0, tick = null, cancelled = false, blob = null, blobUrl = "";
-  const stopUi = () => { clearInterval(tick); bar.hidden = true; prev.hidden = true; comp.hidden = false; if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = ""; } blob = null; au.removeAttribute("src"); };
+  /* пока пишем или слушаем голосовое — «Записаться» прячем, переписку делаем ниже, чтобы кнопки не уходили под нижнее меню */
+  const recMode = on => { const cc = app.querySelector("#chatcard"); if (!cc) return; cc.classList.toggle("recmode", on);
+    if (on) requestAnimationFrame(() => { const r = cc.getBoundingClientRect(), nav = document.getElementById("tabs").getBoundingClientRect();
+      if (r.bottom > nav.top - 8) window.scrollBy({ top: r.bottom - nav.top + 16, behavior: "smooth" }); }); };
+  const stopUi = () => { recMode(false); clearInterval(tick); bar.hidden = true; prev.hidden = true; comp.hidden = false; if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = ""; } blob = null; au.removeAttribute("src"); };
   const startRec = async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return err.textContent = "Этот браузер не умеет записывать голос. Попробуйте Chrome или Safari.";
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
@@ -3353,8 +3359,8 @@ async function viewOrder(id){
     rec.onstop = () => { stream.getTracks().forEach(x => x.stop()); clearInterval(tick);
       if (cancelled || !chunks.length) return stopUi();
       blob = new Blob(chunks, { type: rec.mimeType || type || "audio/webm" }); blobUrl = URL.createObjectURL(blob); au.src = blobUrl;
-      bar.hidden = true; prev.hidden = false; };
-    rec.start(); t0 = Date.now(); comp.hidden = true; prev.hidden = true; bar.hidden = false; tm.textContent = "0:00";
+      bar.hidden = true; prev.hidden = false; recMode(true); };
+    rec.start(); t0 = Date.now(); comp.hidden = true; prev.hidden = true; bar.hidden = false; recMode(true); tm.textContent = "0:00";
     tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
       if (s >= 300) rec.state === "recording" && rec.stop(); }, 250);   // не длиннее 5 минут
   };
