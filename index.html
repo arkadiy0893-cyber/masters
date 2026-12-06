@@ -4603,7 +4603,7 @@ function viewListing(lid){
   const ed = app.querySelector("#lvedit"); if (ed) ed.onclick = async () => { ed.disabled = true;
     const { data, error } = await sb.from("listings").select("*").eq("id", lid).single(); if (error || !data) { ed.disabled = false; return alert(error?.message || "Не нашёл объявление"); } editListing(data); };
   const mn = app.querySelector("#lvmine"); if (mn) mn.onclick = () => viewMyListings();
-  const ms = app.querySelector("#lvmsg"); if (ms) ms.onclick = () => openChatWith(it.id, `Здравствуйте! Вопрос по объявлению «${it.specialty || ""}»: `);
+  const ms = app.querySelector("#lvmsg"); if (ms) ms.onclick = () => openChatWith(it.id, "");
 }
 /* «Мои объявления»: у каждого своё фото, название и разделы */
 // Открыть своё объявление на редактирование (из «Моих объявлений» или со страницы объявления)
