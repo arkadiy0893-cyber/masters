@@ -2,7 +2,8 @@
 -- Сюда дописываются новые SQL-строки, пока Аркадий не скажет «закидываем пакет».
 
 -- Оценки друг друга после визита (6 декабря).
--- Оценка: по каждому пункту «плюс» (+1) или «минус» (-1). Всё, что не отмечено минусом, — плюс; если оценку после визита не поставили вовсе — тоже плюсы.
+-- Оценка: по каждому пункту «плюс» (+1) или «минус» (-1). Всё, что не отмечено минусом, — плюс; если оценку после визита не поставили вовсе — тоже плюсы,
+-- но автоматические плюсы (и пунктуальность по отметкам) весят вдвое меньше: кто потратил время и оценил сам — его плюс весомее.
 -- Пунктуальность клиента не ставится руками — берётся из отметок мастера (пришёл / опоздал / не пришёл / поздняя отмена).
 create table if not exists public.reviews (
   id bigserial primary key,
@@ -63,7 +64,8 @@ language sql stable security definer set search_path = public as $$
   adj as (
     select s.crit, s.id,
            least(1, greatest(-1, case when s.id > 0 and a.n >= 5 then s.v - 0.5 * (a.mu - g.mu) else s.v end)) as v,   -- снимаем половину привычного перекоса автора
-           case when t.pol is not null and t.pol < 0 then greatest(0.5, 1 + t.pol / 2) else 1 end as w
+           (case when t.pol is not null and t.pol < 0 then greatest(0.5, 1 + t.pol / 2) else 1 end)
+             * (case when s.id < 0 then 0.5 else 1 end) as w   -- автоматическое (не оценили, пунктуальность по отметкам) — вдвое легче поставленного руками
       from s left join a using (author_id) cross join g left join temper t using (author_id)
      where s.target_id = p),
   per as (select crit, sum(v * w) / (sum(w) + 2) as score, count(*)::int as n from adj group by crit),
