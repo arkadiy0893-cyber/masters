@@ -31,3 +31,16 @@ begin
 end $$;
 drop trigger if exists guard_message_update on public.messages;
 create trigger guard_message_update before update on public.messages for each row execute function public.guard_message_update();
+
+-- Прочитанные переписки (6 декабря): до какого момента человек прочитал каждую переписку.
+-- По ним считаем «+1» на «Профиль», «Сообщения» и у каждого диалога.
+create table if not exists public.chat_reads (
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  order_id bigint not null references public.orders(id) on delete cascade,
+  seen_at timestamptz not null default now(),
+  primary key (user_id, order_id)
+);
+alter table public.chat_reads enable row level security;
+drop policy if exists "chat reads own" on public.chat_reads;
+create policy "chat reads own" on public.chat_reads for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
