@@ -3050,7 +3050,7 @@ async function viewOrder(id){
     const cr = await sb.from("profiles").select("client_rating").eq("id", o.client_id).single();   // нет колонки до пакета — просто не покажем
     const crv = cr.error ? undefined : cr.data?.client_rating;
     ct.innerHTML = `${st ? `<div class="muted" style="font-size:13px;margin-top:10px">Надёжность клиента: ${esc(statsLine(st))}</div>` : ""}
-      ${crv !== undefined ? `<div class="rsum" style="margin-top:8px">${smiley(crv, 22)}<b>Рейтинг клиента</b><span class="muted">${crv == null ? "новичок" : (crv > 0 ? "+" : "") + crv}</span></div>` : ""}
+      ${crv !== undefined ? `<div class="rsum" style="margin-top:8px">${smiley(crv, 22)}<b>Рейтинг клиента</b><span class="muted">${crv == null ? "новичок" : (crv > 0 ? "+" : "") + (Math.round(crv * 10) / 10).toLocaleString("ru-RU")}</span></div>` : ""}
       ${pr ? `<div class="rcrits" style="margin-top:4px">${ratingLine(pr, CRIT_CLIENT)}</div>` : ""}
       <label class="lchk" style="margin-top:8px"><input type="checkbox" id="trustc" ${tl.has(o.client_id) ? "checked" : ""}> Разрешить этому клиенту записываться самому, без согласования (в свободные окна вашего расписания)</label>`;
     const cb = ct.querySelector("#trustc"); cb.onchange = async () => { cb.disabled = true; const e = await setTrusted(o.client_id, cb.checked); cb.disabled = false;
