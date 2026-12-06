@@ -1,0 +1,82 @@
+-- Пакет обновлений №7 — копится. Пока НЕ выполнять (пакеты до update-6 включительно выполнены).
+-- Сюда дописываются новые SQL-строки, пока Аркадий не скажет «закидываем пакет».
+
+-- Оценки друг друга после визита (6 декабря).
+-- Оценка: по каждому пункту от -2 (плохо, красный) до +2 (отлично, зелёный), плюс текст по желанию.
+create table if not exists public.reviews (
+  id bigserial primary key,
+  order_id bigint not null references public.orders(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  target_id uuid not null references public.profiles(id) on delete cascade,
+  target_role text not null check (target_role in ('master', 'client')),
+  scores jsonb not null default '{}'::jsonb,
+  body text check (body is null or length(body) <= 1000),
+  created_at timestamptz not null default now(),
+  unique (order_id, author_id));
+alter table public.reviews enable row level security;
+
+-- Оценить можно только после настоящего визита (мастер отметил «пришёл»), только другую сторону этой записи, один раз.
+drop policy if exists "review after visit" on public.reviews;
+create policy "review after visit" on public.reviews for insert to authenticated
+  with check (author_id = auth.uid() and exists (
+    select 1 from public.orders o where o.id = order_id and o.status = 'done' and coalesce(o.outcome, 'came') in ('came', 'late')
+      and ((o.client_id = auth.uid() and o.master_id = target_id and target_role = 'master')
+        or (o.master_id = auth.uid() and o.client_id = target_id and target_role = 'client'))
+      and o.client_id <> o.master_id));
+-- Отзывы о мастерах видят все; отзывы о клиентах — только вошедшие (мастера).
+drop policy if exists "reviews readable" on public.reviews;
+create policy "reviews readable" on public.reviews for select to anon, authenticated
+  using (target_role = 'master' or auth.uid() is not null);
+
+-- Рейтинг с поправкой на характер оценивающего.
+-- У каждого автора: средняя (mu) его оценок против средней по сайту. Придира (mu низкая) — его оценки сдвигаются вверх, т.е. минусы мягче, плюсы весомее;
+-- добряк (mu высокая) — наоборот. Пока у автора меньше 5 оценок — без поправки.
+-- Кого другие часто оценивают как невежливого (вспыльчивого) — его оценки весят меньше.
+-- Итог по человеку тянется к нейтральному, пока оценок мало (2 «нейтральных» голоса в запасе).
+create or replace function public.person_rating(p uuid)
+returns table(crit text, score numeric, n int, overall numeric, total int)
+language sql stable security definer set search_path = public as $$
+  with s as (   -- все оценки по пунктам
+    select r.id, r.author_id, r.target_id, k as crit, (v::text)::numeric as v
+      from public.reviews r, jsonb_each(r.scores) as e(k, v)
+     where jsonb_typeof(v) = 'number'),
+  g as (select avg(v) as mu from s),
+  a as (select author_id, avg(v) as mu, count(distinct id) as n from s group by author_id),
+  temper as (   -- как другие оценивают вежливость автора
+    select target_id as author_id, avg(v) as pol from s where crit = 'polite' group by target_id),
+  adj as (
+    select s.crit, s.id,
+           least(2, greatest(-2, case when a.n >= 5 then s.v - 0.5 * (a.mu - g.mu) else s.v end)) as v,   -- снимаем половину привычного перекоса автора
+           case when t.pol is not null and t.pol < 0 then greatest(0.5, 1 + t.pol / 4) else 1 end as w
+      from s join a using (author_id) cross join g left join temper t using (author_id)
+     where s.target_id = p),
+  per as (select crit, sum(v * w) / (sum(w) + 2) as score, count(*)::int as n from adj group by crit),
+  tot as (select sum(v * w) / (sum(w) + 2) as overall, count(distinct id)::int as total from adj)
+  select per.crit, round(per.score, 2), per.n, round(tot.overall, 2), tot.total from per cross join tot;
+$$;
+revoke all on function public.person_rating(uuid) from public;
+grant execute on function public.person_rating(uuid) to anon, authenticated;
+
+-- После каждой оценки пересчитываем рейтинг мастера в профиле (шкала смайлика: от -5 до +5).
+create or replace function public.reviews_rerate() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.target_role = 'master' then
+    perform set_config('app.rerate', '1', true);
+    update public.profiles set rating = (select round(max(overall) * 2.5, 1) from public.person_rating(new.target_id)) where id = new.target_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists reviews_rerate on public.reviews;
+create trigger reviews_rerate after insert on public.reviews for each row execute function public.reviews_rerate();
+
+-- Рейтинг в профиле меняет только пересчёт по оценкам или администратор (сам себе мастер его не поднимет).
+create or replace function public.guard_rating() returns trigger language plpgsql as $$
+begin
+  if new.rating is distinct from old.rating and auth.uid() is not null
+     and coalesce(current_setting('app.rerate', true), '') <> '1' and not public.is_admin() then
+    new.rating := old.rating;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_rating on public.profiles;
+create trigger guard_rating before update on public.profiles for each row execute function public.guard_rating();
