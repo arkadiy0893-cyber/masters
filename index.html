@@ -236,6 +236,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .vbadge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px;font-weight:600;text-shadow:none;vertical-align:middle}
 .lvgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1 * max(16px, env(safe-area-inset-left)));}
 .lvgal::-webkit-scrollbar{display:none}
+.lvgw{position:relative}.lvcnt{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;pointer-events:none}
 .lvgal img{flex:0 0 100%;width:100%;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:center;cursor:zoom-in}
 .lvn{display:flex;justify-content:center;gap:6px;margin-top:8px}
 .lvn i{width:7px;height:7px;border-radius:50%;background:var(--glass-border)}
@@ -4578,7 +4579,7 @@ function viewListing(lid){
   remember("l:" + lid, () => viewListing(lid)); tabs.hidden = false; stopChat(); closeSheet(); app.classList.remove("bleed"); window.scrollTo(0, 0);
   const P = it._photos.length ? it._photos : [it.avatar_url || art(it.id, it.theme || "warm")];
   app.innerHTML = `<button class="linkback" id="lvback">← Назад</button>
-    <div class="lvgal">${P.map((u, k) => `<img src="${esc(u)}" alt="" data-k="${k}" draggable="false">`).join("")}</div>
+    <div class="lvgw"><div class="lvgal">${P.map((u, k) => `<img src="${esc(u)}" alt="" data-k="${k}" draggable="false">`).join("")}</div>${P.length > 1 ? `<span class="lvcnt">1 / ${P.length}</span>` : ""}</div>
     ${P.length > 1 ? `<div class="lvn">${P.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>` : ""}
     <h1 style="margin:12px 0 4px">${esc(it.specialty)}</h1>
     ${it._price != null ? `<div class="lvp">${it._from ? "от " : ""}${money(it._price)}${it._det?.unit && it._det.unit !== "за услугу" ? ` <span class="muted" style="font-size:.6em;font-weight:500">${esc(it._det.unit)}</span>` : ""}</div>` : `<div class="muted">Цена по договорённости</div>`}
@@ -4591,7 +4592,8 @@ function viewListing(lid){
   app.querySelector("#lvback").onclick = () => goBack(() => viewMasters());
   app.querySelector("#lvm").onclick = () => viewMaster(it.id);
   const gal = app.querySelector(".lvgal"), dots = [...app.querySelectorAll(".lvn i")];
-  gal.addEventListener("scroll", () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, n) => d.classList.toggle("on", n === k)); }, { passive: true });
+  const cnt = app.querySelector(".lvcnt");
+  gal.addEventListener("scroll", () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, n) => d.classList.toggle("on", n === k)); if (cnt) cnt.textContent = `${k + 1} / ${P.length}`; }, { passive: true });
   gal.querySelectorAll("img").forEach(im => im.onclick = () => workViewer(P.map((u, k) => ({ id: "lp" + k, image_url: u })), +im.dataset.k, it.theme || "warm"));
   const open = sh => { viewMaster(it.id).then(() => { const b = app.querySelector(`[data-sheet="${sh}"]`) || (sh === "book" ? app.querySelector("#book") : null); if (b) b.click(); }); };
   // «✉ Сообщение» — сразу переписка с мастером; «📅 Записаться» — календарь свободного времени мастера
