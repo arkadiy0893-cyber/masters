@@ -1285,7 +1285,8 @@ const coverOf = p => p.cover_url || roomArt(p.id, p.theme || "warm");
 /* смайлик вместо цифрового рейтинга; score от -5 до 5, null — новичок */
 function smiley(score, size=22){
   const v = score == null ? 0 : Math.max(-5, Math.min(5, score));
-  const hue = 55 + v*13, sat = score == null ? 0 : 42 + Math.abs(v)*5, lig = score == null ? 78 : 58;
+  // светофор: −5 красный → 0 жёлтый (нормально, и у новичка) → +5 зелёный; плавно между ними
+  const hue = v < 0 ? 48 + v * 9.6 : 48 + v * 16, sat = 82, lig = v < 0 ? 56 : 52 - v * 1.2;
   const curve = v*1.6;
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="hsl(${hue} ${sat}% ${lig}%)"/><circle cx="8.3" cy="9.5" r="1.4" fill="#2a2522"/><circle cx="15.7" cy="9.5" r="1.4" fill="#2a2522"/><path d="M7 15 Q12 ${15+curve} 17 15" stroke="#2a2522" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
 }
