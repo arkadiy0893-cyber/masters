@@ -1562,7 +1562,7 @@ function tile(m, ad){
     <span class="badge pill ${ad ? "txt" : ""} on-img">${ad ? "Реклама" : smiley(m.rating, 18)}</span>
     <div class="info on-img">
       ${m._lid ? `<div class="name ttl">${esc(m.specialty || "Объявление")}</div>`   /* у объявления главное — его название, имя мастера не нужно */
-        : `<div class="name">${esc(m.display_name)}</div><div class="sub">${esc(m.specialty || "Мастер")}</div>`}
+        : `<div class="name">${esc(m.display_name)}</div><div class="sub">${esc(m.specialty || "")}</div>`}
       <div class="r2"><span>${m._price != null ? (m._from ? "от " : "") + money(m._price) : m.show_prices && prices.length ? "от " + money(Math.min(...prices)) : ""}</span>${ad ? smiley(m.rating, 18) : ""}</div>
     </div></button>`;
 }
