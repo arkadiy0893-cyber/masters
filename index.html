@@ -339,6 +339,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .rpickbar{position:absolute;top:-44px;left:0;display:flex;gap:2px;background:var(--card,#fff);border-radius:999px;padding:4px 6px;box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:5}.msg.mine .rpickbar{left:auto;right:0}
 .rpickbar button{background:none;border:0;font-size:24px;line-height:1;padding:4px;cursor:pointer}
 .lvhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.lvhead h1{min-width:0}
+.qchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
 .lad{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px}
 .pmap{height:280px;margin:6px 0 10px;border:1px solid var(--glass-border);overflow:hidden;background:var(--glass)}
 .lact,.lconf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
@@ -2645,7 +2646,7 @@ function viewBook(master, service){
   const top = `<button class="linkback" id="back">← ${esc(master.display_name)}</button>
     <div class="card glass"><div class="row" style="align-items:flex-start"><img class="thumb" src="${coverOf(master)}" alt=""><div style="flex:1"><h2 style="margin:0">${esc(service.title)}</h2><div class="muted">${esc(master.display_name)}${service.price ? " · " + money(service.price) : ""}${service.duration_min ? " · " + service.duration_min + " мин" : ""}</div></div></div>`;
   app.innerHTML = top + `<p class="muted">Загрузка…</p></div>`;
-  const bindBack = () => app.querySelector("#back").onclick = () => viewMaster(master.id);
+  const bindBack = () => app.querySelector("#back").onclick = () => goBack(() => viewMaster(master.id));   // назад туда, откуда пришли (переписка, объявление)
   bindBack();
   (async () => {
     const dur = service.duration_min || 60, trusted = await isTrusted(master.id);
@@ -3040,6 +3041,7 @@ async function viewOrder(id){
     <div class="card glass" id="chatcard">
       <h3 style="margin-bottom:8px">Переписка <span class="muted" style="font-weight:400;font-size:14px">· ${esc(other?.display_name || "")} · ↑ подробнее о записи</span></h3>
       <div class="chat" id="chat"><span class="muted">Загрузка…</span></div>
+      ${!iAmMaster && o.master_id !== me.id ? `<div class="qchips"><button class="chip" id="qbook">📅 Записаться</button></div>` : ""}
       <div class="composer" id="composer">
         <label class="cbtn" title="${VIDEO_ON ? "Фото или видео" : "Фото"}" aria-label="${VIDEO_ON ? "Отправить фото или видео" : "Отправить фото"}">${IC.img}<input type="file" id="cphoto" accept="${VIDEO_ON ? "image/*,video/*" : "image/*"}" multiple hidden></label>
         <input id="text" placeholder="Сообщение" aria-label="Сообщение" autocomplete="off">
@@ -3096,6 +3098,8 @@ async function viewOrder(id){
     if (error) return showErr(app.querySelector("#err"), error);
     viewOrder(id);
   });
+  const qb = app.querySelector("#qbook"); if (qb) qb.onclick = () => { const m = mastersCache.find(x => x.id === o.master_id) || o.master || { id: o.master_id, display_name: "Мастер" };
+    viewBook(m, o.service ? { ...o.service, id: o.service_id } : { id: null, title: (oTitle(o) === "Консультация" ? m.specialty : oTitle(o)) || "Услуга", price: null, duration_min: 60 }); };   // календарь свободного времени мастера
   const chat = app.querySelector("#chat"), seen = new Set();
   { const cc = app.querySelector("#chatcard"); if (cc && !restoring) requestAnimationFrame(() => window.scrollTo(0, Math.max(0, cc.getBoundingClientRect().top + window.scrollY - 8))); }   // сразу к переписке
   const names = { [o.client_id]: o.client?.display_name, [o.master_id]: o.master?.display_name };
@@ -4597,18 +4601,18 @@ function viewListing(lid){
   app.innerHTML = `<button class="linkback" id="lvback">← Назад</button>
     <div class="lvgw"><div class="lvgal">${P.map((u, k) => `<img src="${esc(u)}" alt="" data-k="${k}" draggable="false">`).join("")}</div>${P.length > 1 ? `<span class="lvcnt">1 / ${P.length}</span>` : ""}</div>
     ${P.length > 1 ? `<div class="lvn">${P.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>` : ""}
-    <div class="lvhead"><h1 style="margin:12px 0 4px">${esc(it.specialty)}</h1>${it._det?.pbtn?.go ? `<button class="btn sm glassy" id="lvport">${esc(it._det.pbtn.label || "Портфолио")}</button>` : ""}</div>
+    <h1 style="margin:12px 0 4px">${esc(it.specialty)}</h1>
     ${it._price != null ? `<div class="lvp">${it._from ? "от " : ""}${money(it._price)}${it._det?.unit && it._det.unit !== "за услугу" ? ` <span class="muted" style="font-size:.6em;font-weight:500">${esc(it._det.unit)}</span>` : ""}</div>` : `<div class="muted">Цена по договорённости</div>`}
     ${it._desc ? `<div class="lvd">${esc(it._desc)}</div>` : ""}
     ${detailsView(it._det)}
     ${(it._det?.blocks || []).map(id => blockView((it.design?.blocks || []).find(b => b.id === id))).join("")}
     ${me?.id === it.id && (it.design?.tags || []).length ? `<div class="muted" style="font-size:12px;margin-top:10px">Разделы, по которым вас находят (клиенты их не видят):</div><div class="ptags" style="margin:4px 0 10px">${it.design.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
     <button class="card glass lvm" id="lvm"><img src="${esc(it._face || (me?.id === it.id ? profile?.avatar_url : "") || art(it.id, it.theme || "warm", 120, 120))}" alt=""><span><b>${esc(it.display_name)}</b><span class="muted">${smiley(it.rating, 16)} ${scoreLabel(it.rating)}${it.city ? " · " + esc(it.city) : ""}</span></span><span aria-hidden="true">›</span></button>
-    ${me?.id === it.id ? `<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvedit" style="flex:1">✎ Редактировать</button><button class="btn glassy" id="lvmine" style="flex:1">Мои объявления</button></div>` : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvbook" style="flex:1">✉ Сообщение</button><button class="btn glassy" id="lvcal" style="flex:1">📅 Записаться</button></div>`}`;
+    ${me?.id === it.id ? `<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvedit" style="flex:1">✎ Редактировать</button><button class="btn glassy" id="lvmine" style="flex:1">Мои объявления</button></div>` : `<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvbook" style="flex:1">✉ Сообщение</button><button class="btn glassy" id="lvport" style="flex:1">${esc(it._det?.pbtn?.go ? (it._det.pbtn.label || "Портфолио") : "Портфолио")}</button></div>`}`;
   app.querySelector("#lvback").onclick = () => goBack(() => viewMasters());
   app.querySelector("#lvm").onclick = () => viewMaster(it.id);
   const gal = app.querySelector(".lvgal"), dots = [...app.querySelectorAll(".lvn i")];
-  const pt = app.querySelector("#lvport"); if (pt) pt.onclick = () => viewMaster(it.id, it._det.pbtn.go);
+  const pt = app.querySelector("#lvport"); if (pt) pt.onclick = () => viewMaster(it.id, it._det?.pbtn?.go || "works");   // не выбрал страницу — открываем его «Работы»
   const cnt = app.querySelector(".lvcnt");
   gal.addEventListener("scroll", () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, n) => d.classList.toggle("on", n === k)); if (cnt) cnt.textContent = `${k + 1} / ${P.length}`; }, { passive: true });
   gal.querySelectorAll("img").forEach(im => im.onclick = () => workViewer(P.map((u, k) => ({ id: "lp" + k, image_url: u })), +im.dataset.k, it.theme || "warm"));
