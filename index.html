@@ -331,6 +331,7 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .rpm .pl.on{background:#2fb35f;border-color:#2fb35f;color:#fff}.rpm .mi.on{background:#e0533d;border-color:#e0533d;color:#fff}.rcrit.pl{color:#2f7d4f}.rcrit.mi{color:#b3412e}
 .revcard{margin-top:12px}.rev{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--glass-border)}.rev p{margin:4px 0 0}
 .rsum{display:flex;align-items:center;gap:8px;margin-bottom:6px}.rcrits{display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:8px}.rcrit{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.ptags.prow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;-webkit-overflow-scrolling:touch}.ptags.prow::-webkit-scrollbar{display:none}.ptags.prow>.chip{flex:0 0 auto}
 .lad{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#2f7d4f;color:#fff;font-size:12px}
 .pmap{height:280px;margin:6px 0 10px;border:1px solid var(--glass-border);overflow:hidden;background:var(--glass)}
 .lact,.lconf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
@@ -3573,7 +3574,7 @@ function viewPost(step = "start"){
         /* популярные — сразу; остальные — только по поиску (строка с лупой), чтобы не было нагромождения */
         const picked = post.tags.filter(t => !pop.includes(t));
         return (pop.length ? `<div class="psec">Популярные</div><div class="ptags">${pop.map(chip).join("")}</div>` : "")
-          + (picked.length && pop.length ? `<div class="psec">Выбрано</div><div class="ptags">${picked.map(chip).join("")}</div>` : "")
+          + (picked.length && pop.length ? `<div class="psec">Выбрано: ${picked.length}</div><div class="ptags prow" id="ppicked">${picked.map(chip).join("")}</div>` : "")   /* одна строка, листается вбок — не раздувает экран */
           + (() => { const tt = toolTags().filter(t => all.includes(t) && !post.tags.includes(t) && !pop.includes(t));
               return tt.length ? `<div class="psec">По вашим инструментам</div><div class="ptags">${tt.map(chip).join("")}</div>` : ""; })()
           + (() => { const mt = myTags().filter(t => all.includes(t) && !pop.includes(t) && !post.tags.includes(t)); return mt.length ? `<div class="psec">Ваши варианты</div><div class="ptags">${mt.map(chip).join("")}</div>` : ""; })()
@@ -3585,6 +3586,7 @@ function viewPost(step = "start"){
       <div class="err" id="perr"></div>`;
   }
   app.innerHTML = h;
+  { const pp = app.querySelector("#ppicked"); if (pp) pp.scrollLeft = pp.scrollWidth; }   // последний выбранный — на виду
   app.querySelectorAll("[data-to]").forEach(b => b.onclick = () => viewPost(b.dataset.to));
   app.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { post = { title: "", cat: null, sub: null, tags: [], photo: null, editId: null, practice: !!coach?.practice }; viewPost(b.dataset.step); });
   app.querySelectorAll("[data-real]").forEach(b => b.onclick = () => { post.practice = false; if (coach) coach.practice = false; viewPost("listing"); });
