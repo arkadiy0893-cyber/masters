@@ -3149,7 +3149,7 @@ async function reviewCard(o, box){
 const LV_SECTIONS = [["photos", "Фото"], ["title", "Название и цена"], ["desc", "Описание"], ["blocks", "Блоки: инструменты, условия…"], ["master", "Карточка мастера"], ["msg", "Кнопка «Сообщение»"], ["port", "Кнопка «Портфолио»"]];
 const LV_ORDER = LV_SECTIONS.map(x => x[0]);
 const lvOrder = L => { const o = (L.order || []).filter(k => LV_ORDER.includes(k)); LV_ORDER.forEach(k => { if (!o.includes(k)) o.push(k); }); return o; };
-function listingBody(it, L){
+function listingBody(it, L, preview){
   const box = app.querySelector("#lvbody"); if (!box) return;
   const P = it._photos.length ? it._photos : [it.avatar_url || art(it.id, it.theme || "warm")];
   const sz = k => (L.size || {})[k] || "m", hide = new Set(L.hide || []), own = me?.id === it.id;
@@ -3161,7 +3161,7 @@ function listingBody(it, L){
     desc: () => it._desc ? `<div class="lvd">${esc(it._desc)}</div>` : "",
     blocks: () => detailsView(it._det) + (it._det?.blocks || []).map(id => blockView((it.design?.blocks || []).find(b => b.id === id))).join(""),
     master: () => `<button class="card glass lvm" id="lvm"><img src="${esc(it._face || (own ? profile?.avatar_url : "") || art(it.id, it.theme || "warm", 120, 120))}" alt=""><span><b>${esc(it.display_name)}</b><span class="muted">${smiley(it.rating, 16)} ${scoreLabel(it.rating)}${it.city ? " · " + esc(it.city) : ""}</span></span><span aria-hidden="true">›</span></button>`,
-    msg: () => `<button class="btn" id="lvbook">✉ Сообщение</button>`,
+    msg: () => own && !preview ? "" : `<button class="btn" id="lvbook">✉ Сообщение</button>`,   // себе не пишут: на своём объявлении кнопки нет (видна только в «Оформлении»)
     port: () => `<button class="btn glassy" id="lvport">${esc(it._det?.pbtn?.go ? (it._det.pbtn.label || "Портфолио") : "Портфолио")}</button>` };
   const order = lvOrder(L).filter(k => !hide.has(k)); let h = "";
   for (let i = 0; i < order.length; i++) { const k = order[i], n = order[i + 1];
@@ -3202,7 +3202,7 @@ function editLook(it){
     <label style="margin-top:14px">Блоки страницы: порядок, показать или скрыть, размер</label><div id="lksecs"></div>
     <button class="btn" id="lksave" style="width:100%;margin-top:14px">Сохранить</button><div class="note" id="lknote"></div>`,
     sh => {
-      const upd = () => { listingBody(it, L); };
+      const upd = () => { listingBody(it, L, true); };
       const drawSecs = () => { const o = lvOrder(L), hide = new Set(L.hide || []), nm = Object.fromEntries(LV_SECTIONS);
         sh.querySelector("#lksecs").innerHTML = o.map((k, i) => `<div class="lksec ${hide.has(k) ? "off" : ""}"><span>${esc(nm[k])}</span>
           <span class="lkb"><button data-up="${k}" ${i ? "" : "disabled"} aria-label="Выше">↑</button><button data-dn="${k}" ${i < o.length - 1 ? "" : "disabled"} aria-label="Ниже">↓</button>
@@ -3219,7 +3219,7 @@ function editLook(it){
       sh.querySelector("#lksave").onclick = async () => { const det = { ...(it._det || {}), look: L };
         const { error } = await sb.from("listings").update({ details: det }).eq("id", it._lid);
         if (error) { sh.querySelector("#lknote").textContent = error.message; return; }
-        it._det = det; closeSheet(); };
+        it._det = det; closeSheet(); listingBody(it, L); };
     });
 }
 /* ---------- Заказы ---------- */
