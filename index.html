@@ -498,6 +498,7 @@ textarea.betext{width:100%;min-height:44px;resize:none;overflow:hidden;-webkit-u
 .sheet p{line-height:1.55}
 .svc{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:14px 16px;margin-top:10px;display:flex;gap:12px;align-items:center}
 .svc .t{font-weight:600}
+.uhint{display:none}.mp.own .uhint{display:block;opacity:.55;font-style:italic}.mp.own .utext .uhint{display:inline}
 .sgeo{width:100%;color:inherit;font:inherit;cursor:pointer}.sgeo .splus{font-size:22px;font-weight:400;opacity:.9}
 .sadd{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:14px;border-radius:var(--r-btn,14px);border:1.5px dashed rgba(255,255,255,.65);background:none;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .sadd b{font-size:28px;font-weight:300;line-height:1}
@@ -1781,6 +1782,9 @@ const btnStyle = b => { let st = ""; const a = b.ba == null ? 1 : b.ba / 100;
 /* оформление страницы: фото, текст, линия, рамка — свободно на экране, как кнопки */
 const WIN_ICONS = ["★", "♥", "✓", "☎", "✉", "⌂", "⚑", "⏱", "✂", "⚙", "⚒", "⚡", "☀", "✿", "♫", "✈", "☕", "✎", "➜", "%", "₽"];
 const safeImg = u => /^(https:|data:image\/|blob:)/.test(u || "") ? u : "";
+/* подсказка в новом окне/тексте — только для чтения: в поле она серая (placeholder), стирать не нужно; клиенты её не видят */
+const EL_HINT = { win: "Напишите здесь о себе, о товаре или об услуге", text: "Ваш текст" };
+const elText = e => e.text && e.text !== EL_HINT[e.t] ? e.text : "";
 function elHtml(e, j){
   const box = `left:${+e.x}%;top:${+e.y}%;width:${+e.w}%;`, col = e.c || "#ffffff";
   if (e.t === "img") return safeImg(e.url) ? `<img class="uel" data-ek="${j}" src="${esc(safeImg(e.url))}" alt="" draggable="false" style="${box}height:${+e.h}%;border-radius:${+(e.r || 0)}px">` : "";
@@ -1789,8 +1793,8 @@ function elHtml(e, j){
   if (e.t === "win") { const a = e.a == null ? 55 : +e.a, bgc = e.bg || "#000000";
     const rgb = bgc.replace("#", "").match(/../g).map(h => parseInt(h, 16)).join(",");
     const icon = e.ic ? `<div class="uwi" style="font-size:${+(e.is || 32)}px;color:${esc(e.icc || col)};text-align:${e.al || "left"}">${esc(e.ic)}</div>` : "";
-    return `<div class="uel uwin" data-ek="${j}" style="${box}${e.h ? `min-height:${+e.h}%;` : ""}background:rgba(${rgb},${a / 100});border:${+(e.th ?? 1)}px solid ${esc(e.bc || "rgba(255,255,255,.6)")};border-radius:${+(e.r || 0)}px;color:${esc(col)};font-size:${+(e.fs || 16)}px;text-align:${e.al || "left"}">${safeImg(e.url) ? `<img src="${esc(safeImg(e.url))}" alt="" draggable="false">` : ""}${icon}${e.text ? `<div class="uwt">${esc(e.text)}</div>` : ""}</div>`; }
-  if (e.t === "text") return `<div class="uel utext" data-ek="${j}" style="${box}color:${esc(col)};font-size:${+(e.fs || 18)}px;font-weight:${e.b ? 700 : 400};text-align:${e.al || "center"}">${esc(e.text || "Текст")}</div>`;
+    return `<div class="uel uwin" data-ek="${j}" style="${box}${e.h ? `min-height:${+e.h}%;` : ""}background:rgba(${rgb},${a / 100});border:${+(e.th ?? 1)}px solid ${esc(e.bc || "rgba(255,255,255,.6)")};border-radius:${+(e.r || 0)}px;color:${esc(col)};font-size:${+(e.fs || 16)}px;text-align:${e.al || "left"}">${safeImg(e.url) ? `<img src="${esc(safeImg(e.url))}" alt="" draggable="false">` : ""}${icon}${elText(e) ? `<div class="uwt">${esc(elText(e))}</div>` : `<div class="uwt uhint">${esc(EL_HINT.win)}</div>`}</div>`; }
+  if (e.t === "text") return `<div class="uel utext" data-ek="${j}" style="${box}color:${esc(col)};font-size:${+(e.fs || 18)}px;font-weight:${e.b ? 700 : 400};text-align:${e.al || "center"}">${elText(e) ? esc(elText(e)) : `<span class="uhint">${esc(EL_HINT.text)}</span>`}</div>`;
   return "";
 }
 const pageTitle = (sl, m) => sl.title || (sl.type === "main" ? "Главная" : sl.type === "prices" && m && !m.show_prices ? "Услуги" : SLIDE_TYPES[sl.type]);
@@ -2075,8 +2079,8 @@ async function viewMaster(id, gotoSlide){
       const put = e => { sl.els = sl.els || []; const j = sl.els.push(e) - 1; secEl(editIdx).querySelector(".ufree").insertAdjacentHTML("afterbegin", elHtml(e, j)); save(); close(); elMenu(sl, j); };
       mn.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const n = b.dataset.n;
         if (n === "x") return close(); if (n === "btn") { close(); return addBtn(); }
-        if (n === "text") put({ t: "text", x: 10, y: 40, w: 80, text: "Ваш текст", fs: 20, c: "#ffffff", b: true });
-        if (n === "win") put({ t: "win", x: 8, y: 30, w: 84, text: "Напишите здесь о себе, о товаре или об услуге", fs: 16, c: "#ffffff", bg: "#000000", a: 55, th: 1, r: 12 });
+        if (n === "text") put({ t: "text", x: 10, y: 40, w: 80, text: "", fs: 20, c: "#ffffff", b: true });
+        if (n === "win") put({ t: "win", x: 8, y: 30, w: 84, text: "", fs: 16, c: "#ffffff", bg: "#000000", a: 55, th: 1, r: 12 });
         if (n === "line") put({ t: "line", x: 10, y: 50, w: 80, th: 3, c: "#ffffff", rot: 0 });
         if (n === "frame") put({ t: "frame", x: 10, y: 30, w: 80, h: 25, th: 3, c: "#ffffff", r: 0 }); });
       mn.querySelector('[data-n2="win"]').onchange = async e => { const f = e.target.files[0]; if (!f) return; mn.innerHTML = `<div class="wm-q">Загружаю фото…</div>`;
@@ -2087,7 +2091,7 @@ async function viewMaster(id, gotoSlide){
     const elMenu = (sl, j) => { const e = sl.els[j]; if (!e) return;
       const name = { img: "Фото", text: "Надпись", line: "Линия", frame: "Рамка", win: "Окно" }[e.t];
       const { mn, close } = sheet(`<div class="wm-q"><b>${name}</b> — двигайте пальцем, здесь размер и цвет</div>
-        ${e.t === "win" ? `<label class="wm-l">Текст в окне</label><textarea class="wm-in" data-f="text" rows="3">${esc(e.text || "")}</textarea>
+        ${e.t === "win" ? `<label class="wm-l">Текст в окне</label><textarea class="wm-in" data-f="text" rows="3" placeholder="${esc(EL_HINT.win)}">${esc(elText(e))}</textarea>
           <label class="wm-l">Размер букв</label><input type="range" data-f="fs" min="10" max="40" value="${e.fs || 16}">
           <label class="wi"><i>▣</i>${e.url ? "Заменить фото в окне" : "Добавить фото в окно"}<input type="file" accept="image/*" hidden data-f2="img"></label>${e.url ? `<button class="wi" data-b="noimg"><i>✕</i>Убрать фото из окна</button>` : ""}
           <label class="wm-l">Значок</label><div class="wm-ics">${["", ...WIN_ICONS].map(c => `<button data-ic="${c}" class="${(e.ic || "") === c ? "on" : ""}">${c || "∅"}</button>`).join("")}</div>
@@ -2100,7 +2104,7 @@ async function viewMaster(id, gotoSlide){
           <div class="wm-row">${[["0", "Прямые углы"], ["12", "Скруглённые"], ["28", "Сильно"]].map(([r, n]) => `<button data-r="${r}" class="${String(e.r || 0) === r ? "ok" : ""}">${n}</button>`).join("")}</div>
           <div class="wm-row"><button data-al="left" class="${!e.al || e.al === "left" ? "ok" : ""}">Слева</button><button data-al="center" class="${e.al === "center" ? "ok" : ""}">По центру</button></div>
           <label class="wm-l">Цвет текста</label>` : ""}
-        ${e.t === "text" ? `<label class="wm-l">Текст</label><textarea class="wm-in" data-f="text" rows="2">${esc(e.text || "")}</textarea>
+        ${e.t === "text" ? `<label class="wm-l">Текст</label><textarea class="wm-in" data-f="text" rows="2" placeholder="${esc(EL_HINT.text)}">${esc(elText(e))}</textarea>
           <label class="wm-l">Размер букв</label><input type="range" data-f="fs" min="10" max="64" value="${e.fs || 18}">
           <div class="wm-row"><button data-al="left" class="${e.al === "left" ? "ok" : ""}">Слева</button><button data-al="center" class="${!e.al || e.al === "center" ? "ok" : ""}">По центру</button><button data-al="right" class="${e.al === "right" ? "ok" : ""}">Справа</button><button data-bb class="${e.b ? "ok" : ""}">Жирный</button></div>` : ""}
         ${e.t === "img" ? `<label class="wi"><i>⟳</i>Заменить фото<input type="file" accept="image/*" hidden data-f2="img"></label>` : ""}
