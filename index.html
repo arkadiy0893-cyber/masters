@@ -3915,6 +3915,12 @@ async function viewOrder(id){
     const ok = await startRec(); if (!ok) { finish(); return; }
     if (h.up && Date.now() - h.t >= 400 && rec.state === "recording") rec.stop(); };
   micB.oncontextmenu = e => e.preventDefault();
+  /* пока жмёте микрофон, вёрстка сдвигается — и «отпускание» пальца не должно открыть фото или что-то ещё под ним */
+  micB.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+  micB.addEventListener("pointerdown", () => { window.__micGuard = Date.now() + 1500; }, true);
+  if (!window.__micGuardOn) { window.__micGuardOn = true;
+    document.addEventListener("pointerup", () => { if (window.__micGuard > Date.now()) window.__micGuard = Date.now() + 700; }, true);
+    document.addEventListener("click", e => { if (Date.now() < (window.__micGuard || 0) && !e.target.closest("#recok,#recx,#mic")) { e.preventDefault(); e.stopPropagation(); } }, true); }
   recok.onclick = () => rec && rec.state === "recording" && rec.stop();
   recx.onclick = cancelRec;
 }
