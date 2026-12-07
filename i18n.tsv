@@ -1403,8 +1403,6 @@ SEO-продвижение	SEO	Posicionamiento SEO	SEO təşviqi
 В строку с предыдущим фото	In a row with the previous photo	En fila con la foto anterior	Əvvəlki şəkillə bir sırada
 Непрочитанные	Unread	No leídos	Oxunmamış
 Так увидит собеседник. Перетащите пальцем, чтобы поменять порядок. Подержите — удалить или настроить фото. Нажмите на текст, чтобы исправить.	This is how the other person will see it. Drag with your finger to reorder. Press and hold to delete or adjust a photo. Tap text to edit it.	Así lo verá tu interlocutor. Arrastra con el dedo para cambiar el orden. Mantén pulsado para borrar o ajustar una foto. Toca el texto para editarlo.	Həmsöhbət belə görəcək. Sıranı dəyişmək üçün barmaqla sürüşdürün. Silmək və ya şəkli tənzimləmək üçün basıb saxlayın. Düzəltmək üçün mətnə toxunun.
-🗑 Удалить	🗑 Delete	🗑 Borrar	🗑 Sil
-Готово	Done	Listo	Hazırdır
 Изменить фото	Edit photo	Editar foto	Şəkli dəyiş
 Поворот	Rotate	Girar	Fırlat
 Можно двумя пальцами прямо на фото: развести — больше, свести — меньше, покрутить — поворот.	You can use two fingers right on the photo: spread to enlarge, pinch to shrink, twist to rotate.	Puedes usar dos dedos sobre la foto: separa para agrandar, junta para reducir, gira para rotar.	Şəklin üzərində iki barmaqla: aralayın — böyüt, yaxınlaşdırın — kiçilt, fırladın — döndər.
@@ -1413,3 +1411,21 @@ SEO-продвижение	SEO	Posicionamiento SEO	SEO təşviqi
 ↑ о записи	↑ booking details	↑ detalles de la cita	↑ yazılış haqqında
 Так увидит собеседник. Подержите и ведите пальцем — переставить или сдвинуть фото. Двумя пальцами на фото — больше, меньше, поворот. Текст можно перетащить на фото — станет надписью.	This is how the other person will see it. Press, hold and drag to reorder or move a photo sideways. Two fingers on a photo — bigger, smaller, rotate. Drag text onto a photo to make it a caption.	Así lo verá tu interlocutor. Mantén pulsado y arrastra para reordenar o mover una foto. Dos dedos sobre la foto: más grande, más pequeña, girar. Arrastra un texto sobre una foto para convertirlo en rótulo.	Həmsöhbət belə görəcək. Sıranı dəyişmək və ya şəkli yana çəkmək üçün basıb saxlayın və sürüşdürün. Şəkildə iki barmaq — böyüt, kiçilt, fırlat. Mətni şəklin üzərinə çəkin — yazı olacaq.
 Убрать надпись с фото	Remove caption from photo	Quitar el rótulo de la foto	Yazını şəkildən götür
+Добавить услугу	Add a service	Añadir servicio	Xidmət əlavə et
+Новая услуга	New service	Nuevo servicio	Yeni xidmət
+Например: классический массаж спины	For example: classic back massage	Por ejemplo: masaje clásico de espalda	Məsələn: klassik bel masajı
+можно не указывать	optional	opcional	göstərməmək olar
+Напишите название услуги.	Enter the service name.	Escribe el nombre del servicio.	Xidmətin adını yazın.
+Место отмечено на карте · изменить	Place marked on the map · change	Lugar marcado en el mapa · cambiar	Yer xəritədə qeyd olunub · dəyiş
+Нажмите, чтобы указать город и место на карте	Tap to set your city and place on the map	Toca para indicar tu ciudad y lugar en el mapa	Şəhəri və xəritədə yeri göstərmək üçün toxunun
+Примерное место — точный адрес мастер пришлёт после записи	Approximate area — the exact address is sent after booking	Zona aproximada: la dirección exacta se envía tras reservar	Təxmini yer — dəqiq ünvanı usta yazılışdan sonra göndərəcək
+Где вы находитесь	Where you are	Dónde estás	Harada yerləşirsiniz
+Место на карте — нажмите или перетащите метку	Place on the map — tap or drag the pin	Lugar en el mapa: toca o arrastra el marcador	Xəritədə yer — toxunun və ya nişanı sürüşdürün
+📍 Где я	📍 Where am I	📍 Dónde estoy	📍 Mən haradayam
+Убрать метку	Remove pin	Quitar marcador	Nişanı götür
+Клиенты увидят только примерный район (кружок), а не точку. Точный адрес вы пришлёте сами после записи.	Clients will see only the approximate area (a circle), not the exact point. You send the exact address yourself after booking.	Los clientes verán solo la zona aproximada (un círculo), no el punto exacto. La dirección exacta la envías tú tras la reserva.	Müştərilər yalnız təxmini ərazini (dairə) görəcək, dəqiq nöqtəni yox. Dəqiq ünvanı yazılışdan sonra özünüz göndərəcəksiniz.
+Карта не загрузилась — можно сохранить только город.	The map didn't load — you can save just the city.	El mapa no se cargó: puedes guardar solo la ciudad.	Xəritə yüklənmədi — yalnız şəhəri yadda saxlamaq olar.
+Этот браузер не умеет определять место. Отметьте на карте пальцем.	This browser can't detect location. Mark it on the map with your finger.	Este navegador no puede detectar la ubicación. Márcala en el mapa con el dedo.	Bu brauzer yeri təyin edə bilmir. Xəritədə barmaqla qeyd edin.
+Определяю…	Detecting…	Detectando…	Təyin edirəm…
+Не получилось определить. Разрешите доступ к местоположению или отметьте на карте пальцем.	Couldn't detect. Allow location access or mark it on the map with your finger.	No se pudo detectar. Permite el acceso a la ubicación o márcala en el mapa con el dedo.	Təyin etmək alınmadı. Yerə giriş icazəsi verin və ya xəritədə barmaqla qeyd edin.
+Напишите город или отметьте место на карте.	Enter a city or mark the place on the map.	Escribe una ciudad o marca el lugar en el mapa.	Şəhəri yazın və ya xəritədə yeri qeyd edin.
