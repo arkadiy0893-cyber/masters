@@ -409,6 +409,8 @@ nav.tabs button.plus{flex:0 0 64px;font-size:26px;font-weight:300;line-height:1;
 .vwave.live{height:28px;overflow:hidden;justify-content:flex-end}
 .vwave.live i{flex:none;width:3px;opacity:.8;background:#e5483b}
 .rechint{font-size:13px;color:var(--muted);white-space:nowrap}
+@media (max-width:430px){.rechint{display:none}}
+.recbar .vwave.live{flex:1;min-width:0}
 .tray{display:flex;flex-direction:column;gap:8px;margin:8px 0 6px;max-height:42vh;overflow-y:auto}
 .titem{position:relative;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 8px;border-radius:16px;background:var(--glass);border:1px solid var(--glass-border);transition:transform .15s,opacity .15s}
 .titem.drag{transition:none;z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.18)}
@@ -3875,14 +3877,15 @@ async function viewOrder(id){
     catch(x){ err.textContent = "Нет доступа к микрофону. Разрешите его в настройках браузера для этого сайта."; return false; }
     const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"].find(t => MediaRecorder.isTypeSupported?.(t)) || "";
     rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 24000 } : undefined); chunks = []; cancelled = false; livePeaks = [];
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); } catch(e){ an = null; }
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); } catch(e){ an = null; }
     const buf = new Uint8Array(512);
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     rec.onstop = () => { stream.getTracks().forEach(x => x.stop()); clearInterval(tick); try { ac?.close(); } catch(e){} const dur = (Date.now() - t0) / 1000;
       if (cancelled || !chunks.length || dur < .5) return stopUi();
       const blob = new Blob(chunks, { type: rec.mimeType || type || "audio/webm" }), url = URL.createObjectURL(blob);
       const mx = Math.max(.05, ...livePeaks), n = 36, pk = Array.from({ length: n }, (_, i) => { const sl = livePeaks.slice(Math.floor(i * livePeaks.length / n), Math.floor((i + 1) * livePeaks.length / n) || undefined); return Math.max(.12, (sl.length ? Math.max(...sl) : 0) / mx); });
-      VOICE_PEAKS[url] = { p: pk, dur }; commitText(); items.push({ k: "voice", blob, url }); stopUi(); drawTray(); };
+      if (Math.max(0, ...livePeaks) > .03) VOICE_PEAKS[url] = { p: pk, dur }; else delete VOICE_PEAKS[url];   // живые столбики не поймались — посчитаем по самой записи
+      ac = null; commitText(); items.push({ k: "voice", blob, url }); stopUi(); drawTray(); };
     rec.start(); t0 = Date.now(); comp.hidden = true; bar.hidden = false; recMode(true); tm.textContent = "0:00"; wave.innerHTML = "";
     tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = fmtSec(s);
       if (an) { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); livePeaks.push(Math.min(1, m / 64)); drawLive(); }
@@ -3902,11 +3905,13 @@ async function viewOrder(id){
       onUp = () => { if (h.up) return; h.up = true; finish();
         if (!rec || rec.state !== "recording") return;
         bar.style.transform = "";
-        if (Date.now() - h.t < 400) { hint.hidden = true; recok.hidden = false; recx.hidden = false; return; }   // короткое нажатие — пишем дальше без рук
+        if (Date.now() - h.t < 400) { hint.hidden = true; return; }   // короткое нажатие — пишем дальше без рук
         rec.stop(); },
       finish = () => { document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", onUp); document.removeEventListener("pointercancel", onUp); hold = null; };
     document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", onUp); document.addEventListener("pointercancel", onUp);
-    hint.hidden = false; hint.style.opacity = "1"; recok.hidden = true; recx.hidden = true;
+    hint.hidden = false; hint.style.opacity = "1"; recok.hidden = false; recx.hidden = false;
+    // звук для столбиков: включаем прямо на нажатии (иначе телефон держит его «на паузе» и столбики стоят)
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch(e){ ac = null; }
     const ok = await startRec(); if (!ok) { finish(); return; }
     if (h.up && Date.now() - h.t >= 400 && rec.state === "recording") rec.stop(); };
   micB.oncontextmenu = e => e.preventDefault();
