@@ -1456,3 +1456,26 @@ SEO-продвижение	SEO	Posicionamiento SEO	SEO təşviqi
 Удалить у всех	Delete for everyone	Borrar para todos	Hamı üçün sil
 Удалить у меня	Delete for me	Borrar para mí	Məndə sil
 Удаление у всех заработает после пакета обновлений базы (update-9). Пока можно «Удалить у меня».	Delete for everyone will work after the database update package (update-9). For now you can use "Delete for me".	Borrar para todos funcionará tras el paquete de actualización de la base (update-9). Por ahora puedes usar «Borrar para mí».	Hamı üçün silmək baza yeniləmə paketindən (update-9) sonra işləyəcək. Hələlik «Məndə sil» olar.
+Выбрать город	Choose city	Elegir ciudad	Şəhəri seç
+— оценка мастера клиентами: хвалят · новичок или средне · жалуются	— clients' rating of the master: praised · new or average · complaints	— valoración de los clientes: elogian · nuevo o normal · se quejan	— müştərilərin ustaya qiyməti: tərifləyirlər · yeni və ya orta · şikayət edirlər
+по договорённости	negotiable	a convenir	razılaşma ilə
+Ваш город	Your city	Tu ciudad	Şəhəriniz
+Город или район	City or district	Ciudad o barrio	Şəhər və ya rayon
+📍 Определить по местоположению	📍 Detect my location	📍 Detectar ubicación	📍 Yerimi təyin et
+Этот браузер не умеет определять место — напишите город.	This browser can't detect location — type your city.	Este navegador no detecta la ubicación: escribe tu ciudad.	Bu brauzer yeri təyin edə bilmir — şəhəri yazın.
+Не получилось узнать город — напишите его сами.	Couldn't detect the city — type it yourself.	No se pudo detectar la ciudad: escríbela tú.	Şəhəri təyin etmək alınmadı — özünüz yazın.
+Нет доступа к местоположению — напишите город сами.	No location access — type your city.	Sin acceso a la ubicación: escribe tu ciudad.	Yerə giriş yoxdur — şəhəri özünüz yazın.
+Разместить	Post	Publicar	Yerləşdir
+Разместить объявление или настроить свою страницу	Post a listing or set up your page	Publicar un anuncio o configurar tu página	Elan yerləşdir və ya səhifəni tənzimlə
+Как с вами связаться	How to reach you	Cómo contactarte	Sizinlə necə əlaqə saxlamaq olar
+Телефон и почту увидят только клиенты, вошедшие на сайт.	Only signed-in clients will see your phone and email.	Solo los clientes que hayan iniciado sesión verán tu teléfono y correo.	Telefonu və poçtu yalnız sayta daxil olmuş müştərilər görəcək.
+WhatsApp — этот же номер	WhatsApp — same number	WhatsApp: el mismo número	WhatsApp — eyni nömrə
+Ссылки на ваши работы	Links to your work	Enlaces a tus trabajos	İşlərinizə keçidlər
+Instagram, TikTok, ВКонтакте, сайт, Behance — каждая с новой строки. Клиенты увидят их кнопками в объявлении.	Instagram, TikTok, VK, website, Behance — one per line. Clients will see them as buttons in the listing.	Instagram, TikTok, VK, web, Behance: uno por línea. Los clientes los verán como botones en el anuncio.	Instagram, TikTok, VK, sayt, Behance — hər biri yeni sətirdə. Müştərilər onları elanda düymə kimi görəcək.
+Написать в WhatsApp	Message on WhatsApp	Escribir por WhatsApp	WhatsApp-da yaz
+Вход	Sign in	Entrar	Giriş
+Регистрация	Sign up	Registro	Qeydiyyat
+Как вас зовут	Your name	Tu nombre	Adınız
+Придумайте пароль, не меньше 6 символов	Create a password, at least 6 characters	Crea una contraseña de al menos 6 caracteres	Ən azı 6 simvoldan ibarət şifrə yaradın
+Пароль	Password	Contraseña	Şifrə
+Разместите объявление бесплатно — клиенты рядом найдут вас. Нужно войти или зарегистрироваться, это минута.	Post a listing for free — clients nearby will find you. Just sign in or sign up, it takes a minute.	Publica un anuncio gratis: los clientes cercanos te encontrarán. Solo inicia sesión o regístrate, es un minuto.	Pulsuz elan yerləşdirin — yaxındakı müştərilər sizi tapacaq. Daxil olun və ya qeydiyyatdan keçin, bir dəqiqədir.

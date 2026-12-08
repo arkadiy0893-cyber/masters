@@ -19,3 +19,7 @@ alter table public.message_hidden enable row level security;
 drop policy if exists "message hidden own" on public.message_hidden;
 create policy "message hidden own" on public.message_hidden for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Контакты мастера (7 декабря, по отзыву): WhatsApp и почта рядом с телефоном. Видны только вошедшим, как и телефон.
+alter table public.contacts add column if not exists whatsapp text;
+alter table public.contacts add column if not exists email text;
