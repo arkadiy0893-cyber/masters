@@ -891,6 +891,8 @@ body:has(#pnext) nav.tabs,body:has(#lpub) nav.tabs{display:none}
 .mp .menu.first.free{position:relative}
 .mp .menu.first.free .hhead,.mp .menu.first.free .acts{display:contents}
 .mp .menu.first.free [data-b]{position:absolute;margin:0;box-sizing:border-box}
+.mp .menu.first.free .storyava{height:auto;aspect-ratio:1}   /* в свободной раскладке ширина в %, высоту ведём за ней — аватар всегда круг */
+@media (min-width:520px){ .mp{max-width:440px;margin-inline:auto} }   /* телефонная вёрстка: на широком экране держим страницу колонкой по центру */
 .mp .menu.first.free .hint{position:absolute;left:4%;bottom:12%}
 .mp.arrange [data-b]{outline:2px dashed rgba(255,255,255,.9);outline-offset:4px;touch-action:none;cursor:grab}
 .mp.arrange [data-b].dragging{cursor:grabbing;outline-style:solid;z-index:5}
